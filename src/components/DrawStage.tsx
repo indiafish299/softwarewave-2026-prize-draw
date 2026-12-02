@@ -280,16 +280,17 @@ interface DrawObjectProps { round: Round | null; disabled: boolean; draw: (targe
 function Cards({ round, disabled, draw, accents, shuffling }: DrawObjectProps & { accents: number[]; shuffling: boolean }) {
   return <section className={'cards-stage' + (round ? ' is-drawing' : '') + (shuffling ? ' is-shuffling' : '')} aria-label="행운의 카드">
     {cardSlots.map((index) => {
+      const cardNo = accents[index]
       const selected = round?.target === index
       const cascade = round && !selected ? index - Number(index > round.target) : undefined
       const alternatives = round?.cardAlternatives ?? []
       const prize = round && (cascade === undefined || !alternatives.length
         ? round.prize : alternatives[cascade % alternatives.length])
-      return <button type="button" key={index} data-accent={accents[index]} data-cascade={cascade}
+      return <button type="button" key={index} data-accent={cardNo} data-cascade={cascade}
         className={'flip-card' + (selected ? ' is-selected' : '')}
-        aria-label={index + 1 + '번 카드 뒤집기'} disabled={disabled} onClick={() => draw(index)}>
+        aria-label={cardNo + 1 + '번 카드 뒤집기'} disabled={disabled} onClick={() => draw(index)}>
         <i className="card-body" aria-hidden="true">
-          <i className="card-face card-front"><i className="card-medallion"><Sparkles /></i><b>{String(index + 1).padStart(2, '0')}</b></i>
+          <i className="card-face card-front"><i className="card-medallion"><Sparkles /></i><b>{String(cardNo + 1).padStart(2, '0')}</b></i>
           <i className="card-face card-back">{prize && <PrizePreview prize={prize} />}</i>
         </i>
       </button>

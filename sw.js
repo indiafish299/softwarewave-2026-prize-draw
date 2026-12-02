@@ -1,7 +1,7 @@
 /* The production build inserts the revision and exact asset list. */
 const cachePrefix = 'expo-prize-draw:' + self.registration.scope + ':';
-const cacheName = cachePrefix + '884f4b9cb98ba729';
-const files = ["./","./assets/Tooltip-CwfWu4-q.js","./assets/index-0GDSApxt.js","./assets/index-BEX2bCf3.css","./icons/icon-192.png","./icons/icon-512.png","./images/prize-celebration-cutout.png","./images/prize-celebration.png","./images/prizes/keyboard.jpg","./images/prizes/mouse.jpg","./images/prizes/octopus.jpg","./images/prizes/pen.jpg","./index.html","./manifest.webmanifest"];
+const cacheName = cachePrefix + 'd824bc0c7908b378';
+const files = ["./","./assets/Tooltip-ByezTp02.js","./assets/index-BKLH9LcU.js","./assets/index-xfwd2TfK.css","./icons/icon-192.png","./icons/icon-512.png","./images/prize-celebration-cutout.png","./images/prize-celebration.png","./images/prizes/keyboard.jpg","./images/prizes/mouse.jpg","./images/prizes/octopus.jpg","./images/prizes/pen.jpg","./index.html","./manifest.webmanifest"];
 
 self.addEventListener('install', (event) => {
   event.waitUntil((async () => {

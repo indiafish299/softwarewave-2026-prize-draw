@@ -318,8 +318,8 @@ export function AttractOverlay({ title, wake }: { title: string; wake: () => voi
   </button>
 }
 
-interface StageProps { mode: Mode; displayed: Prize[]; equal: boolean; round: Round | null; attracting: boolean; pending: boolean; blocked: boolean; draw: (target: number) => void; finish: () => void }
-export function DrawStage({ mode, displayed, equal, round, attracting, pending, blocked, draw, finish }: StageProps) {
+interface StageProps { mode: Mode; displayed: Prize[]; equal: boolean; round: Round | null; attracting: boolean; pending: boolean; blocked: boolean; blockedLabel: string; draw: (target: number) => void; finish: () => void }
+export function DrawStage({ mode, displayed, equal, round, attracting, pending, blocked, blockedLabel, draw, finish }: StageProps) {
   const drawing = !!round || pending
   const disabled = blocked || drawing
   const Icon = modeIcons[mode]
@@ -339,7 +339,7 @@ export function DrawStage({ mode, displayed, equal, round, attracting, pending, 
     </section>
     <button type="button" className="draw-button" disabled={disabled} onClick={() => draw(mode === 'wheel' || mode === 'capsule' ? 0 : Math.floor(randomUnit() * 6))}>
       <Icon size={21} aria-hidden="true" />
-      {drawing ? '추첨 중…' : blocked ? '추첨 마감' : modes[mode].action}
+      {drawing ? '추첨 중…' : blocked ? blockedLabel : modes[mode].action}
     </button>
   </section>
 }

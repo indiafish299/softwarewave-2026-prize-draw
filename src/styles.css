@@ -246,12 +246,18 @@ button:disabled:not(.paper-ticket):not(.flip-card):not(.capsule-dial) { opacity:
 .wheel-hub svg { position: relative; width: 38%; height: 38%; }
 
 .stock-panel { min-width: 0; border: 1px solid var(--hairline); background: var(--surface); border-radius: 20px; padding: var(--spacing-4); }
-.stock-header { display: flex; align-items: center; gap: 12px; margin-bottom: var(--spacing-2); }
+.stock-header { display: flex; align-items: center; gap: var(--spacing-3); margin-bottom: var(--spacing-2); }
+.stock-header h2 { flex: 1; min-width: 0; }
+.stock-trigger { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; column-gap: var(--spacing-3); width: 100%; text-align: start; }
+.stock-trigger .stock-emblem { grid-row: span 2; }
+.stock-trigger strong { font-weight: 820; font-size: var(--text-2xl); line-height: 1.25; letter-spacing: -.025em; }
+.stock-trigger small { color: var(--muted); font-size: var(--text-base); font-weight: 400; }
+.stock-panel .stock-trigger:disabled { opacity: 1; }
 .stock-emblem, .status-emblem, .dialog-emblem { display: grid; place-items: center; background: var(--panel-raised); color: var(--tint); border: 1px solid var(--hairline); border-radius: 12px; width: 44px; height: 44px; flex: none; }
-.stock-header h2 { font-weight: 820; font-size: var(--text-2xl); line-height: 1.25; letter-spacing: -.025em; }
-.stock-header p { color: var(--muted); font-size: var(--text-base); margin-top: 3px; }
 .stock-list { max-height: min(370px, 45vh); overflow-y: auto; scrollbar-width: thin; }
 .stock-list li { display: grid; align-items: center; grid-template-columns: var(--spacing-11) minmax(0, 1fr) auto; gap: var(--spacing-2); padding-block: var(--spacing-2); border-top: 1px solid var(--hairline); }
+.stock-list.stock-list-editing { max-height: 65dvh; }
+.stock-list-editing li { grid-template-columns: var(--spacing-11) minmax(0, 1fr); }
 .prize-dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; background: var(--prize-color); box-shadow: 0 0 0 1px #ffffff32; flex: none; }
 .stock-list .prize-dot, .manage-prizes .prize-dot { justify-self: center; }
 .prize-thumbnail {
@@ -270,7 +276,44 @@ button:disabled:not(.paper-ticket):not(.flip-card):not(.capsule-dial) { opacity:
 .stock-list strong { font-weight: 830; font-size: var(--text-2xl); line-height: 1.25; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .stock-list strong small { display: inline; color: var(--muted); font-size: var(--text-base); font-weight: 700; margin-inline-start: .15em; }
 .stock-list .stock-wide { grid-template-columns: var(--spacing-11) minmax(0, 1fr); row-gap: var(--spacing-1); }
-.stock-list .stock-wide .stock-count { grid-column: 2; font-size: var(--text-base); color: var(--tint); }
+.stock-list .stock-wide .stock-count { grid-column: 2; font-size: var(--text-base); color: var(--tint); white-space: normal; }
+.stock-edit-actions { grid-column: 2; min-width: 0; display: flex; flex-wrap: wrap; align-items: center; gap: var(--spacing-2); animation: stock-controls-in 200ms ease-out both; }
+@keyframes stock-controls-in {
+  from { opacity: 0; transform: translateY(calc(-1 * var(--spacing-1))); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.stock-quantity {
+  display: inline-grid;
+  grid-template-columns: auto minmax(4ch, auto) auto;
+  align-items: center;
+  gap: var(--spacing-1);
+  max-width: 100%;
+}
+.stock-quantity output {
+  min-width: 0;
+  color: var(--ink);
+  text-align: center;
+  font-size: var(--text-lg);
+  font-weight: 750;
+  font-variant-numeric: tabular-nums;
+}
+.stock-list .stock-unlimited { color: var(--tint); font-size: var(--text-base); white-space: normal; }
+.stock-list .stock-sold-out { color: var(--soft); }
+.stock-panel button.stock-edit-done, .stock-edit-actions button {
+  flex: none;
+  min-height: var(--spacing-10);
+  padding-inline: var(--spacing-2);
+  border-radius: var(--radius-element);
+  background: var(--panel-raised);
+  color: var(--ink);
+  font-size: var(--text-base);
+  font-weight: 700;
+}
+.stock-panel button.stock-edit-done { color: var(--tint); }
+.stock-panel button.stock-edit-done:hover,
+.stock-edit-actions button:hover:not(:disabled) { background: var(--light); }
+.stock-quantity button { width: var(--spacing-10); padding-inline: 0; font-size: var(--text-xl); }
+.stock-edit-actions button:focus-visible { outline-offset: calc(-1 * var(--spacing-1)); }
 .stock-list .out-of-stock strong { color: var(--soft); }
 .stock-list .out-of-stock b { color: var(--soft); text-decoration: line-through; text-decoration-color: color-mix(in srgb, var(--soft) 70%, transparent); }
 .stock-list .stock-empty { display: block; color: var(--muted); min-height: unset; }

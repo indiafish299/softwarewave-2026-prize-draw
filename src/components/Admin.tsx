@@ -4,7 +4,7 @@ import { VStack } from '@astryxdesign/core/VStack'
 import { useId, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { ArrowLeft, BarChart3, Check, Download, Gift, ImagePlus, KeyRound, LayoutGrid, Minus, Package, Pencil, Plus, RotateCcw, SlidersHorizontal, Trash2, Upload, WandSparkles, X } from 'lucide-react'
 import { attractTimeouts, defaultAttractIdleSeconds, localDate, modes, presetPrizes, themes, todayDrawCount, type Mode, type Prize, type Settings, type Store, type Theme } from '../model'
-import { drawPool, effectiveProbabilities, getPacingSlot, normalizeWeights, pacingAllowance, probabilityLabel, remaining, stockedPrizes, untilStockRunsOut } from '../utils/drawEngine'
+import { drawPool, effectiveProbabilities, getPacingSlot, normalizeWeights, pacingAllowance, pacingBreakdownLabel, pacingSlots, probabilityLabel, remaining, stockedPrizes, untilStockRunsOut } from '../utils/drawEngine'
 import { download, exportCsv, newId, parseStore, resizeLogo, resizePrizeImage, rollover } from '../utils/storage'
 import { modeIcons } from './DrawStage'
 import { asset, Modal } from './Dialogs'
@@ -18,13 +18,9 @@ const tabs = [
   { name: '당첨 통계 및 기록', short: '통계·기록', icon: BarChart3 },
 ]
 
-const pacingHelp = '아침에 1등이 다 나가지 않게 오전·오후·마감으로 나눠요.'
+const pacingHelp = '아침에 1등이 다 나가지 않게 오전(~12시)·오후(12시~)로 나눠요.'
 const unknownStockPacingHelp = '재고 소진 시까지 상품은 시간대 배분 미적용'
-const prizeSlots = [
-  { label: '오전', hours: '~12:00' },
-  { label: '오후', hours: '12:00~15:30' },
-  { label: '마감', hours: '15:30~' },
-]
+const pacingLabel = '시간대 균등 배분 (오전/오후)'
 
 function Toggle({ label, detail, checked, disabled, accessibleLabel, onChange }: {
   label: string; detail?: string; checked: boolean; disabled?: boolean; accessibleLabel?: string; onChange: (checked: boolean) => void
@@ -65,16 +61,6 @@ function RemainingStockInput({ name, stock, onCommit }: { name: string; stock: n
       if (event.key === 'Enter') event.currentTarget.blur()
       if (event.key === 'Escape') setDraft(null)
     }} />
-}
-
-function prizeSlotBreakdown(prize: Prize) {
-  let previousCap = 0
-  return prizeSlots.map(({ label }, index) => {
-    const cap = pacingAllowance(prize, index + 1)?.cap ?? 0
-    const quantity = cap - previousCap
-    previousCap = cap
-    return label + ' ' + quantity.toLocaleString('ko-KR')
-  }).join(' · ')
 }
 
 function PrizeEditor({ prize, close, save, remove, saveError }: { prize: Prize; close: () => void; save: (prize: Prize) => Promise<boolean>; remove?: () => void; saveError: string }) {
@@ -146,7 +132,7 @@ function PrizeEditor({ prize, close, save, remove, saveError }: { prize: Prize; 
             dailyCap: unknown ? null : Math.min(Number.MAX_SAFE_INTEGER, Math.max(10, current.todayUsed + 5)),
             timePacingEnabled: false,
           }))} />
-        <Toggle label="시간대별 나눠 뽑기" checked={draft.dailyCap !== null && !!draft.timePacingEnabled}
+        <Toggle label={pacingLabel} checked={draft.dailyCap !== null && !!draft.timePacingEnabled}
           disabled={draft.dailyCap === null}
           detail={draft.dailyCap === null ? unknownStockPacingHelp : pacingHelp}
           onChange={(value) => set('timePacingEnabled', value)} />
@@ -317,11 +303,8 @@ export function Admin({ store, change, close, error }: { store: Store; change: C
   const { available, usingFallback } = drawPool(stocked, count, slot)
   const probabilities = effectiveProbabilities(available)
   const percentage = new Map(probabilities.map(({ prize, effectivePct }) => [prize.id, effectivePct]))
-  const openPacedStock = available.reduce((total, prize) => {
-    const allowance = pacingAllowance(prize, slot)
-    return total + (allowance ? (usingFallback ? remaining(prize) ?? 0 : allowance.remaining) : 0)
-  }, 0)
-  const currentSlot = prizeSlots[slot - 1]
+  const openPacedStock = available.reduce((total, prize) => total + (pacingAllowance(prize, slot)?.remaining ?? 0), 0)
+  const currentSlot = pacingSlots[slot - 1]
   const hasWeight = prizes.some((prize) => prize.enabled && prize.weight > 0)
   const update = (patch: Partial<Settings>) => change((current) => ({ ...current, settings: { ...current.settings, ...patch } }))
   const updatePrizes = (apply: (items: Prize[]) => Prize[]) => change((current) => ({ ...current, prizes: apply(current.prizes) }))
@@ -351,12 +334,12 @@ export function Admin({ store, change, close, error }: { store: Store; change: C
   const panels: ReactNode[] = [
     <>
       <header className="prize-toolbar">
-        <h2>현재 시간대: {currentSlot.label} ({currentSlot.hours})</h2>
+        <h2>현재 시간대: {currentSlot.name} ({currentSlot.hours})</h2>
         <ul className="pacing-slots" aria-label="오늘 추첨 시간대">
-          {prizeSlots.map(({ label }, index) => {
+          {pacingSlots.map(({ name, hours }, index) => {
             const active = slot === index + 1
-            return <li key={label} aria-current={active ? 'time' : undefined}>
-              <b>{label}</b>{active && <small>지금 {openPacedStock.toLocaleString('ko-KR')}개 가능</small>}
+            return <li key={name} aria-current={active ? 'time' : undefined}>
+              <b>{name} ({hours})</b>{active && <small>지금 {openPacedStock.toLocaleString('ko-KR')}개 가능</small>}
             </li>
           })}
         </ul>
@@ -365,7 +348,7 @@ export function Admin({ store, change, close, error }: { store: Store; change: C
           <Button label="경품 추가" size="lg" className="primary" icon={<Plus size={18} />}
             onClick={() => setEditing({ existing: false, prize: { id: newId(), name: '', weight: 10, dailyCap: 0, todayUsed: 0, isLoser: false, color: '#bca9ff', enabled: true, timePacingEnabled: false, minDrawsRequired: 0 } })}>경품 추가</Button>
         </HStack>
-        {usingFallback && <p className="prize-fallback muted">남은 경품 전체에서 추첨 중</p>}
+        {usingFallback && <p className="prize-fallback muted">현재 배분 수량 안에서 최소 추첨 횟수 제한 없이 추첨 중</p>}
       </header>
       <section className="admin-panel manage-panel" aria-labelledby="manage-prizes-title">
         <h3 id="manage-prizes-title">경품 목록</h3>
@@ -406,9 +389,9 @@ export function Admin({ store, change, close, error }: { store: Store; change: C
             </section>
             <section className="manage-odds"><small>실제 확률</small><b>{probabilityLabel(percentage.get(prize.id) ?? 0)}</b></section>
             <section className="manage-pacing">
-              <Toggle label="시간대 나눠 뽑기" accessibleLabel={prize.name + ' 시간대 나눠 뽑기'}
+              <Toggle label={pacingLabel} accessibleLabel={prize.name + ' ' + pacingLabel}
                 checked={paced} disabled={stock === null}
-                detail={stock === null ? '수량을 정한 경품만 가능' : paced ? prizeSlotBreakdown(prize) : undefined}
+                detail={stock === null ? '수량을 정한 경품만 가능' : paced ? pacingBreakdownLabel(prize) : undefined}
                 onChange={(enabled) => void updatePrizes((items) => items.map((item) => item.id === prize.id && item.dailyCap !== null
                   ? { ...item, timePacingEnabled: enabled } : item))} />
               <Button label={prize.name + ' 수정'} size="lg" className="secondary manage-edit" icon={<Pencil size={16} />}

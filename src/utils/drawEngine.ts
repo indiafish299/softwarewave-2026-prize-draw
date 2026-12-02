@@ -20,25 +20,23 @@ export function stockedPrizes(prizes: Prize[]) {
 }
 
 export const pacingSlots = [
-  { hour: 0, minute: 0, name: '오전(~12:00)', pause: '오전 배분 완료 (12:00 오픈)' },
-  { hour: 12, minute: 0, name: '오후(~15:30)', pause: '오후 배분 완료 (15:30 오픈)' },
-  { hour: 15, minute: 30, name: '마감(15:30~)', pause: '' },
+  { hour: 0, name: '오전', hours: '~12:00', pause: '오전 배분 완료 (12:00 오픈)' },
+  { hour: 12, name: '오후(마감)', hours: '12:00~', pause: '' },
 ]
 
 export function getPacingSlot(now = new Date()) {
-  const minutes = now.getHours() * 60 + now.getMinutes()
-  const next = pacingSlots.findIndex(({ hour, minute }) => minutes < hour * 60 + minute)
+  const next = pacingSlots.findIndex(({ hour }) => now.getHours() < hour)
   return next === -1 ? pacingSlots.length : next
 }
 
 export function nextPacingBoundary(now: Date) {
   const next = pacingSlots[getPacingSlot(now)]
-  return new Date(now.getFullYear(), now.getMonth(), now.getDate() + Number(!next), next?.hour ?? 0, next?.minute ?? 0)
+  return new Date(now.getFullYear(), now.getMonth(), now.getDate() + Number(!next), next?.hour ?? 0)
 }
 
 export function pacingAllowance(prize: Prize, slot: number) {
   if (!prize.timePacingEnabled || prize.dailyCap === null) return null
-  const cap = slot === pacingSlots.length ? prize.dailyCap : Math.ceil(prize.dailyCap * slot / pacingSlots.length)
+  const cap = slot === 1 ? Math.ceil(prize.dailyCap / 2) : prize.dailyCap
   return { cap, remaining: Math.max(0, cap - prize.todayUsed) }
 }
 
@@ -56,12 +54,16 @@ export function pacingPauseLabel(prize: Prize, drawCount: number, slot: number) 
   ].filter(Boolean).join(' · ')
 }
 
+export function pacingBreakdownLabel(prize: Prize) {
+  const morning = pacingAllowance(prize, 1)?.cap
+  if (morning === undefined || prize.dailyCap === null) return ''
+  const afternoon = prize.dailyCap - morning
+  return `${pacingSlots[0].name} ${morning.toLocaleString('ko-KR')} · ${pacingSlots[1].name} ${afternoon.toLocaleString('ko-KR')}`
+}
+
 export function pacingScheduleLabel(prize: Prize, drawCount: number, slot: number) {
-  if (!prize.timePacingEnabled || prize.dailyCap === null) return ''
-  const c1 = Math.ceil(prize.dailyCap / 3)
-  const c2 = Math.ceil((prize.dailyCap * 2) / 3) - c1
-  const c3 = prize.dailyCap - Math.ceil((prize.dailyCap * 2) / 3)
-  const breakdown = `오전 ${c1} · 오후 ${c2} · 마감 ${c3}`
+  const breakdown = pacingBreakdownLabel(prize)
+  if (!breakdown) return ''
   const pause = pacingPauseLabel(prize, drawCount, slot)
   if (pause) return `${breakdown} (${pause})`
   const openNow = pacingAllowance(prize, slot)?.remaining ?? 0
@@ -69,12 +71,11 @@ export function pacingScheduleLabel(prize: Prize, drawCount: number, slot: numbe
 }
 
 export function drawPool(stocked: Prize[], drawCount: number, slot = getPacingSlot()) {
-  const eligible = stocked.filter((prize) => {
-    const { timePaused, minimumRequired } = pacingRestrictions(prize, drawCount, slot)
-    return !timePaused && !minimumRequired
-  })
-  const usingFallback = !eligible.length && stocked.length > 0
-  return { available: usingFallback ? stocked : eligible, usingFallback }
+  const restricted = stocked.map((prize) => ({ prize, ...pacingRestrictions(prize, drawCount, slot) }))
+  const withinQuota = restricted.filter(({ timePaused }) => !timePaused)
+  const eligible = withinQuota.filter(({ minimumRequired }) => !minimumRequired)
+  const usingFallback = !eligible.length && withinQuota.length > 0
+  return { available: (usingFallback ? withinQuota : eligible).map(({ prize }) => prize), usingFallback }
 }
 
 function relativeWeights(prizes: Prize[]) {

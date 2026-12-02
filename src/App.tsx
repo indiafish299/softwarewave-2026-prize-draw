@@ -1,12 +1,11 @@
 import { Button } from '@astryxdesign/core/Button'
 import { ToggleButton } from '@astryxdesign/core/ToggleButton'
 import { useCallback, useEffect, useId, useRef, useState, type CSSProperties, type MouseEvent, type PointerEvent } from 'react'
-import { ChevronRight, CircleCheck, Gift, LockKeyhole, PackageOpen, Volume2, VolumeX, X } from 'lucide-react'
+import { ChevronRight, CircleCheck, Gift, LockKeyhole, Volume2, VolumeX, X } from 'lucide-react'
 import { defaultAttractIdleSeconds, defaultStore, localDate, modes, todayDrawCount, type Mode, type Participant, type Store } from './model'
 import { allocateDraw, readStore, rollover, storageKey, transact } from './utils/storage'
 import { drawPool, nextPacingBoundary, pacingBreakdownLabel, remaining, shuffled, stockedPrizes, untilStockRunsOut } from './utils/drawEngine'
 import { prepareSound } from './utils/sound'
-import { StockValue } from './components/StockValue'
 import { Admin, type ChangeStore } from './components/Admin'
 import { AttractOverlay, DrawStage, modeIcons, type Round } from './components/DrawStage'
 import { asset, ParticipantDialog, PinDialog, ResultDialog } from './components/Dialogs'
@@ -171,7 +170,6 @@ function Stock({ store, busy, change }: { store: Store; busy: boolean; change: C
       })}
       {!rows.length && <li className="stock-empty">표시할 경품이 없어요.</li>}
     </ul>
-    <p className="stock-total"><small><PackageOpen size={16} /> 남은 수량</small><strong><StockValue counts={stock.map(remaining)} /></strong></p>
   </aside>
 }
 

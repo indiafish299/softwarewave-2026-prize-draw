@@ -257,7 +257,7 @@ button:disabled:not(.flip-card):not(.capsule-dial) { opacity: .53; }
 .stock-trigger[aria-expanded="false"]:enabled small { white-space: nowrap; }
 .stock-panel .stock-trigger:disabled { opacity: 1; }
 .stock-emblem, .status-emblem, .dialog-emblem { display: grid; place-items: center; background: var(--panel-raised); color: var(--tint); border: 1px solid var(--hairline); border-radius: 12px; width: 44px; height: 44px; flex: none; }
-.stock-list { max-height: min(370px, 45vh); overflow-y: auto; scrollbar-width: thin; }
+.stock-list { max-height: min(560px, 68dvh); overflow-y: auto; scrollbar-width: thin; }
 .stock-list li { display: grid; align-items: center; grid-template-columns: var(--spacing-11) minmax(0, 1fr) auto; gap: var(--spacing-2); padding-block: var(--spacing-2); border-top: 1px solid var(--hairline); }
 .stock-list.stock-list-editing { max-height: 65dvh; }
 .stock-list-editing li { grid-template-columns: var(--spacing-11) minmax(0, 1fr); }

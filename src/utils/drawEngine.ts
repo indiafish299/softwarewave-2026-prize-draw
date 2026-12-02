@@ -95,6 +95,17 @@ export function randomUnit(): number {
   return ((values[0] >>> 5) * 67108864 + (values[1] >>> 6)) / 9007199254740992
 }
 
+export function shuffled<T>(items: readonly T[]) {
+  const result = [...items]
+  for (let index = result.length - 1; index > 0; index--) {
+    const other = Math.floor(randomUnit() * (index + 1))
+    const item = result[index]
+    result[index] = result[other]
+    result[other] = item
+  }
+  return result
+}
+
 export function choosePrize(available: Prize[], random = randomUnit()) {
   const { weights, total } = relativeWeights(available)
   let threshold = random * total

@@ -28,6 +28,7 @@ const date = (value: unknown) => {
   return result
 }
 const mode = (value: unknown) => {
+  if (value === 'paper') return 'cards'
   if (typeof value !== 'string' || !Object.hasOwn(modes, value)) throw invalid()
   return value as Settings['mode']
 }
@@ -135,7 +136,7 @@ export function allocateDraw(current: Store, participant?: Participant, now = ne
     prizes: current.prizes.map((item) => item.id === prize.id ? { ...item, todayUsed: item.todayUsed + 1 } : item),
     history: [...current.history, log],
   }
-  return { next, result: { prize, displayed, settings: current.settings } }
+  return { next, result: { prize, displayed, available, settings: current.settings } }
 }
 
 export function exportCsv(history: DrawLog[]) {

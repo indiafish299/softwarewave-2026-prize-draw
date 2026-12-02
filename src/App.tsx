@@ -4,7 +4,7 @@ import { useCallback, useEffect, useId, useRef, useState, type CSSProperties, ty
 import { ChevronRight, CircleCheck, Gift, LockKeyhole, PackageOpen, Volume2, VolumeX, X } from 'lucide-react'
 import { defaultAttractIdleSeconds, defaultStore, localDate, modes, todayDrawCount, type Mode, type Participant, type Store } from './model'
 import { allocateDraw, readStore, rollover, storageKey, transact } from './utils/storage'
-import { drawPool, nextPacingBoundary, pacingBreakdownLabel, remaining, stockedPrizes, untilStockRunsOut } from './utils/drawEngine'
+import { drawPool, nextPacingBoundary, pacingBreakdownLabel, remaining, shuffled, stockedPrizes, untilStockRunsOut } from './utils/drawEngine'
 import { prepareSound } from './utils/sound'
 import { StockValue } from './components/StockValue'
 import { Admin, type ChangeStore } from './components/Admin'
@@ -283,7 +283,10 @@ export default function App() {
         return
       }
       setError('')
-      setRound({ target: index, prize: draw.prize, displayed: draw.displayed, mode: draw.settings.mode, equal: draw.settings.equalSlices, sound: draw.settings.sound })
+      const cardAlternatives = draw.settings.mode === 'cards'
+        ? shuffled(draw.available.filter(({ id }) => id !== draw.prize.id)).slice(0, 5)
+        : []
+      setRound({ target: index, prize: draw.prize, displayed: draw.displayed, cardAlternatives, mode: draw.settings.mode, equal: draw.settings.equalSlices, sound: draw.settings.sound })
     } catch { setFrozenPrizes(null); busy.current = false; setError(saveError) }
     finally { setPending(false) }
   }
@@ -352,7 +355,7 @@ export default function App() {
             {blocked && <p className="draw-notice" role="status">
               {exhausted && !displayed.length ? '오늘 준비된 경품이 모두 소진되었습니다.' : '지금은 추첨할 수 있는 경품이 없어요.'}
             </p>}
-            <DrawStage mode={mode} displayed={round?.displayed ?? displayed} equal={round?.equal ?? settings.equalSlices} round={round}
+            <DrawStage key={mode} mode={mode} displayed={round?.displayed ?? displayed} equal={round?.equal ?? settings.equalSlices} round={round} sound={settings.sound}
               attracting={attracting} pending={pending} blocked={blocked} blockedLabel={displayed.length ? '추첨 불가' : '추첨 마감'}
               draw={request} finish={finish} />
           </section>

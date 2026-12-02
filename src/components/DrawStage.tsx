@@ -1,13 +1,14 @@
-import { useEffect, useMemo, useRef, type CSSProperties } from 'react'
-import { Aperture, CircleDot, Gift, Hand, RotateCw, Sparkles, Ticket } from 'lucide-react'
+import { Button } from '@astryxdesign/core/Button'
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
+import { Aperture, CircleDot, Gift, Hand, RotateCw, Shuffle, Sparkles } from 'lucide-react'
 import { modes, type Mode, type Prize } from '../model'
-import { randomUnit, wheelSlices } from '../utils/drawEngine'
-import { sounds } from '../utils/sound'
+import { randomUnit, shuffled, wheelSlices } from '../utils/drawEngine'
+import { prepareSound, sounds } from '../utils/sound'
 
-export const modeIcons = { wheel: Aperture, paper: Ticket, cards: Sparkles, capsule: CircleDot }
+export const modeIcons = { wheel: Aperture, cards: Sparkles, capsule: CircleDot }
 export const reducedMotion = () => matchMedia('(prefers-reduced-motion: reduce)').matches
-export interface Round { prize: Prize; displayed: Prize[]; mode: Mode; equal: boolean; sound: boolean; target: number }
-const colors = ['#f0d17a', '#bca9ff', '#82d8b8', '#91b5f6', '#f4a4ad', '#c0c7df']
+export interface Round { prize: Prize; displayed: Prize[]; cardAlternatives: Prize[]; mode: Mode; equal: boolean; sound: boolean; target: number }
+const cardSlots = [0, 1, 2, 3, 4, 5]
 const degree = Math.PI / 180
 const wheelRadius = 220
 const pinInset = 13
@@ -267,43 +268,51 @@ function Wheel({ prizes, equal, round, finish }: { prizes: Prize[]; equal: boole
   </figure>
 }
 
-function Paper({ round, disabled, draw }: { round: Round | null; disabled: boolean; draw: (target: number) => void }) {
-  return <figure className={'paper-stage' + (round ? ' is-drawing' : '')} aria-label="제비 상자">
-    <section className="ticket-fan">
-      {colors.map((color, index) => <button key={color} type="button" aria-label={index + 1 + '번 제비 뽑기'}
-        disabled={disabled} onClick={() => draw(index)}
-        className={'paper-ticket' + (round?.target === index ? ' is-selected' : '')}
-        style={{ '--piece': color, '--offset': index - 2.5, '--distance': Math.abs(index - 2.5) } as CSSProperties}>
-        <i className="paper-front"><b>{String(index + 1).padStart(2, '0')}</b><Ticket size={22} aria-hidden="true" /></i>
-        {round?.target === index && <i className="paper-open" aria-hidden="true"><Gift size={22} /><b>{round.prize.name}</b></i>}
-      </button>)}
-    </section>
-    <section className="paper-box" aria-hidden="true"><b>행운의 제비</b></section>
-  </figure>
+function PrizePreview({ prize }: { prize: Prize }) {
+  return <>
+    {prize.imageUrl ? <img src={prize.imageUrl} alt="" /> : <Gift />}
+    <b>{prize.name}</b>
+  </>
 }
 
-function Cards({ round, disabled, draw }: { round: Round | null; disabled: boolean; draw: (target: number) => void }) {
-  return <section className={'cards-stage' + (round ? ' is-drawing' : '')} aria-label="행운의 카드">
-    {colors.map((color, index) => <button type="button" key={color} className={'flip-card' + (round?.target === index ? ' is-selected' : '')}
-      aria-label={index + 1 + '번 카드 뒤집기'} disabled={disabled} onClick={() => draw(index)} style={{ '--piece': color } as CSSProperties}>
-      <i className="card-body">
-        <i className="card-face card-front" aria-hidden="true"><i className="card-medallion"><Sparkles /></i><b>{String(index + 1).padStart(2, '0')}</b></i>
-        <i className="card-face card-back" aria-hidden="true"><Gift /><b>{round?.target === index ? round.prize.name : ''}</b></i>
-      </i>
-    </button>)}
+interface DrawObjectProps { round: Round | null; disabled: boolean; draw: (target: number) => void }
+
+function Cards({ round, disabled, draw, accents, shuffling }: DrawObjectProps & { accents: number[]; shuffling: boolean }) {
+  return <section className={'cards-stage' + (round ? ' is-drawing' : '') + (shuffling ? ' is-shuffling' : '')} aria-label="행운의 카드">
+    {cardSlots.map((index) => {
+      const selected = round?.target === index
+      const cascade = round && !selected ? index - Number(index > round.target) : undefined
+      const alternatives = round?.cardAlternatives ?? []
+      const prize = round && (cascade === undefined || !alternatives.length
+        ? round.prize : alternatives[cascade % alternatives.length])
+      return <button type="button" key={index} data-accent={accents[index]} data-cascade={cascade}
+        className={'flip-card' + (selected ? ' is-selected' : '')}
+        aria-label={index + 1 + '번 카드 뒤집기'} disabled={disabled} onClick={() => draw(index)}>
+        <i className="card-body" aria-hidden="true">
+          <i className="card-face card-front"><i className="card-medallion"><Sparkles /></i><b>{String(index + 1).padStart(2, '0')}</b></i>
+          <i className="card-face card-back">{prize && <PrizePreview prize={prize} />}</i>
+        </i>
+      </button>
+    })}
   </section>
 }
 
-function Capsule({ round, disabled, draw }: { round: Round | null; disabled: boolean; draw: (target: number) => void }) {
+function Capsule({ round, disabled, draw }: DrawObjectProps) {
   return <figure className={'capsule-stage' + (round ? ' is-drawing' : '')} aria-label="캡슐 뽑기 기계">
     <section className="capsule-dome" aria-hidden="true">
-      {colors.map((color, index) => <i key={color} className={'machine-ball ball-' + index} style={{ '--piece': color, '--index': index } as CSSProperties} />)}
+      {cardSlots.map((index) => <i key={index} className={'machine-ball ball-' + index} data-accent={index} />)}
     </section>
     <section className="capsule-base">
-      <button type="button" className="capsule-dial" aria-label="손잡이 돌리기" disabled={disabled} onClick={() => draw(0)}><RotateCw size={29} /></button>
+      <button type="button" className="capsule-dial" aria-label="기계 손잡이 돌리기" disabled={disabled} onClick={() => draw(0)}><RotateCw size={29} /></button>
       <i className="capsule-chute" aria-hidden="true" />
     </section>
-    {round && <i className="dropped-ball" style={{ '--piece': round.prize.color } as CSSProperties} aria-hidden="true"><i className="ball-half top" /><Gift size={25} /><i className="ball-half bottom" /></i>}
+    {round && <i className="dropped-ball" aria-hidden="true"
+      ref={(element) => { element?.style.setProperty('--piece', round.prize.color) }}>
+      <i className="capsule-shell">
+        <i className="ball-half top" /><i className="ball-half bottom" />
+      </i>
+      <i className="capsule-preview"><PrizePreview prize={round.prize} /></i>
+    </i>}
   </figure>
 }
 
@@ -318,28 +327,63 @@ export function AttractOverlay({ title, wake }: { title: string; wake: () => voi
   </button>
 }
 
-interface StageProps { mode: Mode; displayed: Prize[]; equal: boolean; round: Round | null; attracting: boolean; pending: boolean; blocked: boolean; blockedLabel: string; draw: (target: number) => void; finish: () => void }
-export function DrawStage({ mode, displayed, equal, round, attracting, pending, blocked, blockedLabel, draw, finish }: StageProps) {
+interface StageProps { mode: Mode; displayed: Prize[]; equal: boolean; round: Round | null; sound: boolean; attracting: boolean; pending: boolean; blocked: boolean; blockedLabel: string; draw: (target: number) => void; finish: () => void }
+export function DrawStage({ mode, displayed, equal, round, sound, attracting, pending, blocked, blockedLabel, draw, finish }: StageProps) {
+  const [accents, setAccents] = useState(cardSlots)
+  const [shuffling, setShuffling] = useState(false)
+  const shuffleTimers = useRef<number[]>([])
+  const stageObject = useRef<HTMLElement>(null)
   const drawing = !!round || pending
-  const disabled = blocked || drawing
+  const shuffleDisabled = drawing || shuffling
+  const disabled = blocked || shuffleDisabled
   const Icon = modeIcons[mode]
+
+  useEffect(() => () => shuffleTimers.current.forEach(clearTimeout), [])
+  function shuffleCards() {
+    if (shuffleDisabled) return
+    const reduced = reducedMotion()
+    if (sound) { prepareSound(); sounds.shuffle(reduced) }
+    const next = shuffled(accents)
+    if (next.every((accent, index) => accent === accents[index])) next.push(next.shift()!)
+    setShuffling(true)
+    shuffleTimers.current = [
+      window.setTimeout(() => setAccents(next), reduced ? 75 : 260),
+      window.setTimeout(() => setShuffling(false), reduced ? 180 : 710),
+    ]
+  }
+
   useEffect(() => {
     if (!round || mode === 'wheel') return
-    if (round.sound) sounds[mode]()
-    const duration = reducedMotion() ? 120 : { paper: 1220, cards: 1030, capsule: 1510 }[mode]
-    const timer = window.setTimeout(finish, duration)
-    return () => clearTimeout(timer)
+    const reduced = reducedMotion()
+    if (round.sound) sounds[mode](reduced)
+    const animations = stageObject.current?.getAnimations({ subtree: true }) ?? []
+    let active = true
+    let timer: number | undefined
+    void Promise.allSettled(animations.map((animation) => animation.finished)).then(() => {
+      if (active) timer = window.setTimeout(finish, 80)
+    })
+    return () => {
+      active = false
+      clearTimeout(timer)
+    }
   }, [round, mode, finish])
-  return <section className={'draw-stage stage-' + mode + (attracting ? ' is-attracting' : '')} aria-label={modes[mode].name} aria-busy={drawing}>
-    <section className="stage-object">
+
+  const drawButton = <button type="button" className="draw-button" disabled={disabled} onClick={() => draw(mode === 'cards' ? Math.floor(randomUnit() * cardSlots.length) : 0)}>
+    <Icon size={21} aria-hidden="true" />
+    {drawing ? '추첨 중…' : blocked ? blockedLabel : modes[mode].action}
+  </button>
+
+  return <section className={'draw-stage stage-' + mode + (attracting ? ' is-attracting' : '')} aria-label={modes[mode].name} aria-busy={drawing || shuffling}>
+    <section className="stage-object" ref={stageObject}>
       {mode === 'wheel' && <Wheel prizes={displayed} equal={equal} round={round} finish={finish} />}
-      {mode === 'paper' && <Paper disabled={disabled} round={round} draw={draw} />}
-      {mode === 'cards' && <Cards disabled={disabled} round={round} draw={draw} />}
+      {mode === 'cards' && <Cards disabled={disabled} round={round} draw={draw} accents={accents} shuffling={shuffling} />}
       {mode === 'capsule' && <Capsule disabled={disabled} round={round} draw={draw} />}
     </section>
-    <button type="button" className="draw-button" disabled={disabled} onClick={() => draw(mode === 'wheel' || mode === 'capsule' ? 0 : Math.floor(randomUnit() * 6))}>
-      <Icon size={21} aria-hidden="true" />
-      {drawing ? '추첨 중…' : blocked ? blockedLabel : modes[mode].action}
-    </button>
+    {mode === 'cards'
+      ? <section className="card-actions">
+        {drawButton}
+        <Button className="shuffle-button" label="카드 섞기" size="lg" icon={<Shuffle size={19} aria-hidden="true" />} isDisabled={shuffleDisabled} onClick={shuffleCards} />
+      </section>
+      : drawButton}
   </section>
 }

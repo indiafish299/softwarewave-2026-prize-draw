@@ -27,11 +27,21 @@ function tone(frequency: number, duration: number, offset = 0, volume = 0.1, end
 
 export const sounds = {
   tick: () => tone(920, 0.034, 0, 0.045, 430, 'triangle'),
-  paper: () => tone(540, 0.2, 0.13, 0.07, 220, 'triangle'),
-  cards: () => tone(250, 0.24, 0, 0.07, 920, 'triangle'),
-  capsule: () => {
-    for (let step = 0; step < 8; step++) tone(170 + step % 3 * 100, 0.075, step * 0.09, 0.065, 140, 'triangle')
-    tone(170, 0.24, 0.83, 0.12, 80)
+  shuffle: (reduced: boolean) => {
+    for (const offset of reduced ? [0] : [0, .22, .39]) tone(680, .14, offset, .027, 170, 'triangle')
+  },
+  cards: (reduced: boolean) => {
+    tone(290, .18, 0, .055, 820, 'triangle')
+    if (!reduced) for (let index = 0; index < 5; index++) tone(480 + index * 40, .065, .22 + index * .09, .023, 230, 'triangle')
+  },
+  capsule: (reduced: boolean) => {
+    if (!reduced) {
+      for (const offset of [.05, .16, .24, .31, .39, .48]) tone(630, .035, offset, .055, 170, 'triangle')
+      for (const offset of [.57, .66, .78, .84, .99, 1.09]) tone(340, .048, offset, .032, 130, 'triangle')
+      tone(165, .13, 1.42, .095, 60, 'triangle')
+      tone(240, .085, 1.59, .045, 94, 'triangle')
+    }
+    tone(390, .19, reduced ? 0 : 2.07, .064, 980, 'triangle')
   },
   win: () => {
     const melody = [523.25, 659.25, 783.99, 1046.5]

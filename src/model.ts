@@ -1,8 +1,7 @@
 export const modes = {
   wheel: { name: '원형 룰렛', instruction: '룰렛을 돌려 오늘의 경품을 만나 보세요.', action: '룰렛 돌리기' },
-  paper: { name: '제비뽑기', instruction: '마음에 드는 제비를 하나 골라 보세요.', action: '랜덤 뽑기' },
   cards: { name: '행운의 카드', instruction: '마음에 드는 카드를 뒤집어 보세요.', action: '랜덤 뒤집기' },
-  capsule: { name: '캡슐 뽑기', instruction: '손잡이를 돌려 캡슐 속 경품을 확인하세요.', action: '캡슐 뽑기' },
+  capsule: { name: '캡슐 뽑기', instruction: '손잡이를 돌려 캡슐 속 경품을 확인하세요.', action: '손잡이 돌리기' },
 } as const
 
 export const themes = { indigo: '인디고', emerald: '에메랄드', coral: '코랄', gold: '골드', dark: '다크' } as const

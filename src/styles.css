@@ -620,6 +620,9 @@ button:disabled:not(.paper-ticket):not(.flip-card):not(.capsule-dial) { opacity:
 .manage-number b, .stock-stepper output { font-size: clamp(1.2rem, 2.5vw, 1.5rem); font-weight: 800; font-variant-numeric: tabular-nums; }
 .stock-stepper { min-width: 0; }
 .stock-stepper output { min-inline-size: 3ch; text-align: center; }
+.stock-input-wrap { display: inline-flex; align-items: center; gap: 4px; font-size: clamp(1.15rem, 2.2vw, 1.4rem); font-weight: 800; }
+.stock-input { width: 4.2ch; min-height: 44px; padding: 4px 6px; text-align: center; border-radius: 10px; border: 1px solid var(--field-border); background: var(--surface); color: var(--ink); font: inherit; font-variant-numeric: tabular-nums; }
+.stock-input:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
 .is-probability b { color: var(--accent); }
 .manage-prizes .toggle-row { grid-area: pacing; border: 0; padding-block: 0; }
 .toggle-row:has(:disabled) { cursor: default; }

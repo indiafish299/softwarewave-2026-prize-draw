@@ -54,6 +54,18 @@ export function pacingPauseLabel(prize: Prize, drawCount: number, slot: number) 
   ].filter(Boolean).join(' · ')
 }
 
+export function pacingScheduleLabel(prize: Prize, drawCount: number, slot: number) {
+  if (!prize.timePacingEnabled || prize.dailyCap === null) return ''
+  const c1 = Math.ceil(prize.dailyCap / 3)
+  const c2 = Math.ceil((prize.dailyCap * 2) / 3) - c1
+  const c3 = prize.dailyCap - Math.ceil((prize.dailyCap * 2) / 3)
+  const breakdown = `오전 ${c1} · 오후 ${c2} · 마감 ${c3}`
+  const pause = pacingPauseLabel(prize, drawCount, slot)
+  if (pause) return `${breakdown} (${pause})`
+  const openNow = pacingAllowance(prize, slot)?.remaining ?? 0
+  return `${breakdown} (지금 ${openNow.toLocaleString('ko-KR')}개 가능)`
+}
+
 export function drawPool(stocked: Prize[], drawCount: number, slot = getPacingSlot()) {
   const eligible = stocked.filter((prize) => {
     const { timePaused, minimumRequired } = pacingRestrictions(prize, drawCount, slot)

@@ -4,7 +4,7 @@ import { VStack } from '@astryxdesign/core/VStack'
 import { useId, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { ArrowLeft, BarChart3, Check, Download, Gift, ImagePlus, KeyRound, LayoutGrid, Minus, Package, Pencil, Plus, RotateCcw, SlidersHorizontal, Trash2, Upload, WandSparkles, X } from 'lucide-react'
 import { attractTimeouts, defaultAttractIdleSeconds, localDate, modes, presetPrizes, themes, todayDrawCount, type Mode, type Prize, type Settings, type Store, type Theme } from '../model'
-import { drawPool, effectiveProbabilities, getPacingSlot, normalizeWeights, pacingAllowance, pacingSlots, probabilityLabel, remaining, stockedPrizes, stockLabel, untilStockRunsOut } from '../utils/drawEngine'
+import { drawPool, effectiveProbabilities, getPacingSlot, normalizeWeights, pacingAllowance, pacingScheduleLabel, pacingSlots, probabilityLabel, remaining, stockedPrizes, stockLabel, untilStockRunsOut } from '../utils/drawEngine'
 import { download, exportCsv, newId, parseStore, resizeLogo, resizePrizeImage, rollover } from '../utils/storage'
 import { modeIcons } from './DrawStage'
 import { asset, Modal } from './Dialogs'
@@ -301,6 +301,15 @@ export function Admin({ store, change, close, error }: { store: Store; change: C
     }))
   }
 
+  function setStock(id: string, nextValue: number) {
+    if (!Number.isFinite(nextValue)) return
+    void updatePrizes((items) => items.map((item) => {
+      if (item.id !== id || item.dailyCap === null) return item
+      const nextStock = Math.max(0, Math.min(Number.MAX_SAFE_INTEGER - item.todayUsed, Math.floor(nextValue)))
+      return { ...item, dailyCap: item.todayUsed + nextStock }
+    }))
+  }
+
   function confirm(title: string, detail: string, action: Confirmation['action'], done?: () => void) {
     setConfirmation({ title, detail, action, done })
   }
@@ -352,7 +361,13 @@ export function Admin({ store, change, close, error }: { store: Store; change: C
               <HStack as="section" className="stock-stepper" gap={2} vAlign="center">
                 {stock !== null && <button type="button" className="icon-button" aria-label={prize.name + ' 남은 개수 1개 줄이기'}
                   disabled={stock === 0} onClick={() => adjustStock(prize.id, -1)}><Minus size={18} /></button>}
-                <output aria-label={prize.name + ' 남은 개수'}>{stock === null ? untilStockRunsOut : stock.toLocaleString('ko-KR') + '개'}</output>
+                {stock === null
+                  ? <output aria-label={prize.name + ' 남은 개수'}>{untilStockRunsOut}</output>
+                  : <label className="stock-input-wrap">
+                      <input type="number" className="stock-input" min={0} inputMode="numeric" aria-label={prize.name + ' 남은 개수 직접 입력'}
+                        value={stock} onChange={(event) => setStock(prize.id, Number(event.target.value || 0))} />
+                      <span>개</span>
+                    </label>}
                 {stock !== null && <button type="button" className="icon-button" aria-label={prize.name + ' 남은 개수 1개 늘리기'}
                   disabled={prize.dailyCap === Number.MAX_SAFE_INTEGER || prize.todayUsed === Number.MAX_SAFE_INTEGER}
                   onClick={() => adjustStock(prize.id, 1)}><Plus size={18} /></button>}
@@ -367,7 +382,7 @@ export function Admin({ store, change, close, error }: { store: Store; change: C
             <section className="manage-number is-probability"><small>실제 당첨 확률</small><b>{probabilityLabel(percentage.get(prize.id) ?? 0)}</b></section>
             <Toggle label="시간대 나눠 뽑기" accessibleLabel={prize.name + ' 시간대 나눠 뽑기'}
               checked={stock !== null && !!prize.timePacingEnabled} disabled={stock === null}
-              detail={stock === null ? unknownStockPacingHelp : undefined}
+              detail={stock === null ? unknownStockPacingHelp : (pacingScheduleLabel(prize, count, slot) || undefined)}
               onChange={(enabled) => void updatePrizes((items) => items.map((item) => item.id === prize.id && item.dailyCap !== null
                 ? { ...item, timePacingEnabled: enabled } : item))} />
             <button type="button" className="secondary manage-edit" aria-label={prize.name + ' 수정'} onClick={edit}><Pencil size={16} /> 수정</button>

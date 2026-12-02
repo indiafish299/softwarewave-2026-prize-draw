@@ -18,7 +18,7 @@ const tabs = [
   { name: '당첨 통계 및 기록', short: '통계·기록', icon: BarChart3 },
 ]
 
-const pacingHelp = '아침에 1등이 다 나가지 않게 오전(~12시)·오후(12시~)로 나눠요.'
+const pacingHelp = '아침에 1등이 다 나가지 않게 오전(09:00~12:00)·오후(12:00~17:00)로 나눠요.'
 const unknownStockPacingHelp = '재고 소진 시까지 상품은 시간대 배분 미적용'
 const pacingLabel = '시간대 균등 배분 (오전/오후)'
 

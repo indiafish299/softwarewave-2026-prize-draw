@@ -20,8 +20,8 @@ export function stockedPrizes(prizes: Prize[]) {
 }
 
 export const pacingSlots = [
-  { hour: 0, name: '오전', hours: '~12:00', pause: '오전 배분 완료 (12:00 오픈)' },
-  { hour: 12, name: '오후(마감)', hours: '12:00~', pause: '' },
+  { hour: 0, name: '오전', hours: '09:00~12:00', pause: '오전 배분 완료 (12:00 오픈)' },
+  { hour: 12, name: '오후(마감)', hours: '12:00~17:00', pause: '' },
 ]
 
 export function getPacingSlot(now = new Date()) {

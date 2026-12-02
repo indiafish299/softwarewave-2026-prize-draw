@@ -1,9 +1,10 @@
 import { Button } from '@astryxdesign/core/Button'
+import { ToggleButton } from '@astryxdesign/core/ToggleButton'
 import { useCallback, useEffect, useId, useRef, useState, type CSSProperties, type MouseEvent, type PointerEvent } from 'react'
 import { ChevronRight, CircleCheck, Gift, LockKeyhole, PackageOpen, Volume2, VolumeX, X } from 'lucide-react'
 import { defaultAttractIdleSeconds, defaultStore, localDate, modes, todayDrawCount, type Mode, type Participant, type Store } from './model'
 import { allocateDraw, readStore, rollover, storageKey, transact } from './utils/storage'
-import { drawPool, nextPacingBoundary, remaining, stockedPrizes, untilStockRunsOut } from './utils/drawEngine'
+import { drawPool, nextPacingBoundary, pacingBreakdownLabel, remaining, stockedPrizes, untilStockRunsOut } from './utils/drawEngine'
 import { prepareSound } from './utils/sound'
 import { StockValue } from './components/StockValue'
 import { Admin, type ChangeStore } from './components/Admin'
@@ -97,15 +98,25 @@ function Stock({ store, busy, change }: { store: Store; busy: boolean; change: C
     }))
   }
 
+  function setPrizePacing(id: string, enabled: boolean) {
+    void change((current) => ({
+      ...current,
+      prizes: current.prizes.map((item) => item.id === id && !item.isLoser && item.weight > 0 && item.dailyCap !== null
+        ? { ...item, timePacingEnabled: enabled }
+        : item),
+    }))
+  }
+
   const onActivity = editMode ? resetTimeout : undefined
   return <aside className="stock-panel" aria-label="남은 경품 현황" ref={panel}
     onClickCapture={onActivity} onPointerDownCapture={onActivity} onKeyDownCapture={onActivity} onScrollCapture={onActivity}
     onKeyDown={editMode ? (event) => { if (event.key === 'Escape') closeEditor() } : undefined}>
     <header className="stock-header">
       <h2><button type="button" className="stock-trigger" ref={trigger} disabled={busy} aria-label="남은 경품"
-        aria-expanded={editMode} aria-controls={listId} onClick={() => editMode ? closeEditor() : setEditing(true)}>
+        aria-expanded={editMode} aria-controls={listId} aria-describedby={`${listId}-hint`}
+        onClick={() => editMode ? closeEditor() : setEditing(true)}>
         <i className="stock-emblem"><Gift size={22} aria-hidden="true" /></i>
-        <strong>남은 경품</strong><small aria-hidden="true">오늘 받을 수 있는 경품이에요.</small>
+        <strong>남은 경품</strong><small id={`${listId}-hint`}>{editMode || busy ? '오늘 받을 수 있는 경품이에요.' : '눌러서 조절'}</small>
       </button></h2>
       {editMode && <Button label="완료" size="sm" variant="ghost" className="stock-edit-done" onClick={closeEditor} />}
     </header>
@@ -114,6 +125,7 @@ function Stock({ store, busy, change }: { store: Store; busy: boolean; change: C
         const count = remaining(item)
         const wideCount = !editMode && (count === null || count >= 100_000)
         const stockAction = item.enabled ? '품절' : '다시 열기'
+        const pacing = editMode && count !== null ? pacingBreakdownLabel(item) : ''
         return <li key={item.id} className={wideCount ? 'stock-wide' : !editMode && count === 0 ? 'out-of-stock' : undefined}>
           {item.imageUrl ? <img className="prize-thumbnail" src={item.imageUrl} alt="" />
             : <i className="prize-dot" style={{ '--prize-color': item.color } as CSSProperties} />}
@@ -132,6 +144,13 @@ function Stock({ store, busy, change }: { store: Store; busy: boolean; change: C
               </section>}
             <Button label={item.name + ' ' + stockAction} size="sm"
               onClick={() => setPrizeEnabled(item.id, !item.enabled)}>{stockAction}</Button>
+            {count !== null && <section className="stock-pacing">
+              <ToggleButton label={item.name + ' 오전/오후 배분'} size="sm" isPressed={!!item.timePacingEnabled}
+                aria-description={pacing || undefined} onPressedChange={(enabled) => setPrizePacing(item.id, enabled)}>
+                오전/오후 배분
+              </ToggleButton>
+              {pacing && <small>{pacing}</small>}
+            </section>}
           </section> : <strong className="stock-count">{count === null ? untilStockRunsOut : count === 0 ? '소진' : <>{count.toLocaleString('ko-KR')}<small>개</small></>}</strong>}
         </li>
       })}
@@ -158,6 +177,7 @@ export default function App() {
   const [round, setRound] = useState<Round | null>(null)
   const [pending, setPending] = useState(false)
   const [result, setResult] = useState(false)
+  const [frozenPrizes, setFrozenPrizes] = useState<Store['prizes'] | null>(null)
   const [readyOffline, setReadyOffline] = useState(false)
   const [idle, setIdle] = useState(false)
   const busy = useRef(false)
@@ -248,19 +268,23 @@ export default function App() {
     setPending(true)
     setTarget(null)
     try {
+      let beforePrizes: Store['prizes'] | null = null
       const { store: next, result: draw } = await transact((current, now) => {
         if (current.settings.participantInput && !participant) return { next: current, result: undefined }
+        beforePrizes = current.prizes
         return allocateDraw(current, participant, now)
       })
+      if (draw && beforePrizes) setFrozenPrizes(beforePrizes)
       setStore(next)
       if (!draw) {
+        setFrozenPrizes(null)
         busy.current = false
         if (next.settings.participantInput && !participant) setTarget(index)
         return
       }
       setError('')
       setRound({ target: index, prize: draw.prize, displayed: draw.displayed, mode: draw.settings.mode, equal: draw.settings.equalSlices, sound: draw.settings.sound })
-    } catch { busy.current = false; setError(saveError) }
+    } catch { setFrozenPrizes(null); busy.current = false; setError(saveError) }
     finally { setPending(false) }
   }
 
@@ -271,8 +295,9 @@ export default function App() {
     else void start(index)
   }
 
-  const finish = useCallback(() => setResult(true), [])
+  const finish = useCallback(() => { setFrozenPrizes(null); setResult(true) }, [])
   function nextVisitor() {
+    setFrozenPrizes(null)
     setResult(false)
     setRound(null)
     busy.current = false
@@ -331,7 +356,7 @@ export default function App() {
               attracting={attracting} pending={pending} blocked={blocked} blockedLabel={displayed.length ? '추첨 불가' : '추첨 마감'}
               draw={request} finish={finish} />
           </section>
-          {settings.showStock && <Stock store={store} change={change} busy={attracting || pending || !!round || target !== null} />}
+          {settings.showStock && <Stock store={frozenPrizes ? { ...store, prizes: frozenPrizes } : store} change={change} busy={attracting || pending || !!round || target !== null} />}
         </section>
         <footer className="kiosk-footer" inert={attracting}>
           <p><CircleCheck size={15} /> {readyOffline ? '오프라인 사용 가능' : '이 기기에 추첨 기록 저장'}</p>

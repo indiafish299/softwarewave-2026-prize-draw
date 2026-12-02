@@ -4,7 +4,7 @@ export function remaining(prize: Prize): number | null {
   return prize.dailyCap === null ? null : Math.max(0, prize.dailyCap - prize.todayUsed)
 }
 
-export const untilStockRunsOut = '소진까지'
+export const untilStockRunsOut = '재고 소진 시까지'
 
 export function stockLabel(counts: readonly (number | null)[]) {
   const fixed = counts.filter((count) => count !== null)

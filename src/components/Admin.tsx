@@ -18,7 +18,7 @@ const tabs = [
 ]
 
 const pacingHelp = '아침에 1등이 다 나가지 않게 오전·오후·마감으로 나눠요.'
-const unknownStockPacingHelp = '소진까지 상품은 시간대 배분 미적용'
+const unknownStockPacingHelp = '재고 소진 시까지 상품은 시간대 배분 미적용'
 
 function Toggle({ label, detail, checked, disabled, accessibleLabel, onChange }: {
   label: string; detail?: string; checked: boolean; disabled?: boolean; accessibleLabel?: string; onChange: (checked: boolean) => void
@@ -106,7 +106,7 @@ function PrizeEditor({ prize, close, save, remove, saveError }: { prize: Prize; 
             <small id="prize-weight-help">숫자가 클수록 잘 나와요</small>
           </label>
         </section>
-        <Toggle label="개수를 모를 때 (소진까지 뽑기)" checked={draft.dailyCap === null}
+        <Toggle label="개수를 모를 때 (재고 소진 시까지)" checked={draft.dailyCap === null}
           detail="정확한 개수를 모를 때 켜세요. 다 떨어지면 목록에서 '품절 처리'를 누르면 멈춰요."
           onChange={(unknown) => setDraft((current) => ({
             ...current,
@@ -344,7 +344,7 @@ export function Admin({ store, change, close, error }: { store: Store; change: C
               {prize.imageUrl ? <img className="prize-thumbnail" src={prize.imageUrl} alt="" />
                 : <i className="prize-thumbnail manage-placeholder" aria-hidden="true"><Package size={22} /></i>}
               <section className="manage-name"><b>{prize.name}</b>
-                <small>{[prize.subtitle || prize.description, !prize.enabled ? (stock === null ? '품절' : '추첨에서 제외') : '', prize.isLoser ? '꽝/참가상' : ''].filter(Boolean).join(' · ')}</small>
+                <small>{[prize.subtitle || prize.description, !prize.enabled ? '품절' : '', prize.isLoser ? '꽝/참가상' : ''].filter(Boolean).join(' · ')}</small>
               </section>
             </section>
             <section className="manage-number">
@@ -357,14 +357,12 @@ export function Admin({ store, change, close, error }: { store: Store; change: C
                   disabled={prize.dailyCap === Number.MAX_SAFE_INTEGER || prize.todayUsed === Number.MAX_SAFE_INTEGER}
                   onClick={() => adjustStock(prize.id, 1)}><Plus size={18} /></button>}
               </HStack>
-              {stock === null && <>
-                <small>오늘 {prize.todayUsed.toLocaleString('ko-KR')}개 나감</small>
-                <Button label={prize.name + ' ' + stockAction} size="lg" className="secondary"
-                  clickAction={async () => {
-                    await updatePrizes((items) => items.map((item) => item.id === prize.id && item.dailyCap === null
-                      ? { ...item, enabled: !prize.enabled } : item))
-                  }}>{stockAction}</Button>
-              </>}
+              {stock === null && <small>오늘 {prize.todayUsed.toLocaleString('ko-KR')}개 나감</small>}
+              <Button label={prize.name + ' ' + stockAction} size="lg" className="secondary"
+                clickAction={async () => {
+                  await updatePrizes((items) => items.map((item) => item.id === prize.id
+                    ? { ...item, enabled: !prize.enabled } : item))
+                }}>{stockAction}</Button>
             </section>
             <section className="manage-number is-probability"><small>실제 당첨 확률</small><b>{probabilityLabel(percentage.get(prize.id) ?? 0)}</b></section>
             <Toggle label="시간대 나눠 뽑기" accessibleLabel={prize.name + ' 시간대 나눠 뽑기'}

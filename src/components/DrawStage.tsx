@@ -35,10 +35,9 @@ function Wheel({ prizes, equal, round, finish }: { prizes: Prize[]; equal: boole
     const element = canvas.current
     if (!element) return
     const render = () => {
-      const bounds = element.getBoundingClientRect()
       // The canvas can be rotating when a resize is delivered.
       const size = Math.round(element.clientWidth * Math.min(3, devicePixelRatio || 1))
-      if (!bounds.width || !size) return
+      if (!size) return
       element.width = size
       element.height = size
       const ctx = element.getContext('2d')
@@ -74,24 +73,29 @@ function Wheel({ prizes, equal, round, finish }: { prizes: Prize[]; equal: boole
       for (const { prize, start, end } of slices) {
         const middle = (start + end) / 2
         const angle = (middle - 90) * degree
+        const sweep = end - start
+        if (sweep < 6) continue
         ctx.save()
         ctx.rotate(angle)
         const flipped = Math.cos(angle) < 0
         if (flipped) ctx.rotate(Math.PI)
-        const x = flipped ? -148 : 148
-        const width = 115
+        const x = flipped ? -138 : 138
+        const width = 152
         ctx.textAlign = 'center'
         ctx.textBaseline = 'middle'
         ctx.fillStyle = inkFor(prize.color)
-        const fontSize = end - start < 25 ? 15 : 19
-        ctx.font = '800 ' + fontSize + 'px ' + family
+        // Narrow slices get one line so the name has the full wedge to itself.
+        const maxSize = Math.min(28, 2 * 68 * Math.tan(Math.min(sweep / 2, 45) * degree))
+        const font = (size: number) => `850 ${size}px ${family}`
+        ctx.font = font(maxSize)
+        const fittedSize = Math.max(Math.min(14, maxSize), Math.min(maxSize, maxSize * width / ctx.measureText(prize.name).width))
+        ctx.font = font(fittedSize)
         const subtitle = prize.subtitle || prize.description
-        const showSubtitle = !!subtitle && end - start >= 15
-        if (end - start >= 6) ctx.fillText(fitLabel(ctx, prize.name, width), x, showSubtitle ? -8 : 0)
+        const showSubtitle = !!subtitle && sweep >= 36
+        ctx.fillText(fitLabel(ctx, prize.name, width), x, showSubtitle ? -10 : 0)
         if (showSubtitle) {
-          ctx.font = '650 12px ' + family
-          ctx.globalAlpha = 0.78
-          ctx.fillText(fitLabel(ctx, subtitle, width), x, 13)
+          ctx.font = '700 15px ' + family
+          ctx.fillText(fitLabel(ctx, subtitle, width), x, 15)
         }
         ctx.restore()
       }
@@ -158,7 +162,7 @@ function Wheel({ prizes, equal, round, finish }: { prizes: Prize[]; equal: boole
     return () => { cancelAnimationFrame(frame); figure.current?.classList.remove('is-spinning') }
   }, [round, slices, finish])
 
-  return <figure ref={figure} className="wheel" aria-label="경품 룰렛">
+  return <figure ref={figure} className="wheel" aria-label={['경품 룰렛', ...prizes.map(({ name }) => name)].join(', ')}>
     <section ref={disc} className="wheel-disc">
       <canvas ref={canvas} aria-hidden="true" />
     </section>

@@ -1,28 +1,31 @@
 import { Button } from '@astryxdesign/core/Button'
 import { HStack } from '@astryxdesign/core/HStack'
 import { VStack } from '@astryxdesign/core/VStack'
-import { useMemo, useRef, useState, type CSSProperties, type FormEvent, type ReactNode } from 'react'
+import { useId, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { ArrowLeft, BarChart3, Check, Download, Gift, ImagePlus, KeyRound, LayoutGrid, Minus, Package, Pencil, Plus, RotateCcw, SlidersHorizontal, Trash2, Upload, WandSparkles, X } from 'lucide-react'
 import { attractTimeouts, defaultAttractIdleSeconds, localDate, modes, presetPrizes, themes, todayDrawCount, type Mode, type Prize, type Settings, type Store, type Theme } from '../model'
-import { drawPool, effectiveProbabilities, getPacingSlot, normalizeWeights, pacingAllowance, pacingPauseLabel, pacingSlots, probabilityLabel, remaining, stockedPrizes } from '../utils/drawEngine'
+import { drawPool, effectiveProbabilities, getPacingSlot, normalizeWeights, pacingAllowance, pacingSlots, probabilityLabel, remaining, stockedPrizes } from '../utils/drawEngine'
 import { download, exportCsv, newId, parseStore, resizeLogo, resizePrizeImage, rollover } from '../utils/storage'
 import { modeIcons } from './DrawStage'
 import { asset, Modal } from './Dialogs'
 
 export type ChangeStore = (update: (store: Store) => Store) => Promise<boolean>
 const tabs = [
-  { name: '경품 및 확률 관리', short: '경품·확률', icon: Gift },
+  { name: '경품 설정', short: '경품', icon: Gift },
   { name: '추첨 방식 및 화면 설정', short: '추첨 화면', icon: LayoutGrid },
   { name: '행사 브랜딩 및 보안', short: '브랜딩·보안', icon: KeyRound },
   { name: '당첨 통계 및 기록', short: '통계·기록', icon: BarChart3 },
 ]
 
+const pacingHelp = '아침에 1등이 다 나가지 않게 오전·오후·마감으로 나눠요.'
+
 function Toggle({ label, detail, checked, disabled, accessibleLabel, onChange }: {
   label: string; detail?: string; checked: boolean; disabled?: boolean; accessibleLabel?: string; onChange: (checked: boolean) => void
 }) {
+  const detailId = useId()
   return <label className="toggle-row">
-    <section><b>{label}</b>{detail && <small>{detail}</small>}</section>
-    <input type="checkbox" role="switch" aria-label={accessibleLabel} checked={checked} disabled={disabled}
+    <section><b>{label}</b>{detail && <small id={detailId}>{detail}</small>}</section>
+    <input type="checkbox" role="switch" aria-label={accessibleLabel ?? label} aria-describedby={detail ? detailId : undefined} checked={checked} disabled={disabled}
       onChange={(event) => onChange(event.target.checked)} />
     <i aria-hidden="true" />
   </label>
@@ -67,43 +70,58 @@ function PrizeEditor({ prize, close, save, remove, saveError }: { prize: Prize; 
     <button type="button" className="icon-button modal-close" aria-label="닫기" onClick={close}><X size={20} /></button>
     <h2>{remove ? '경품 수정' : '경품 추가'}</h2>
     <form className="dialog-form" onSubmit={(event) => void submit(event)}>
-      <label className="field">경품 이름<input value={draft.name} required maxLength={70} onChange={(event) => set('name', event.target.value)} /></label>
-      <label className="field">짧은 설명<input value={draft.subtitle ?? draft.description ?? ''} placeholder="예: 1등 경품" maxLength={100}
-        onChange={(event) => setDraft((current) => ({ ...current, subtitle: event.target.value, description: undefined }))} /></label>
-      <section className="field" aria-label="경품 이미지">
-        <b>경품 이미지</b>
-        <HStack as="section" gap={2} vAlign="center" wrap="wrap">
-          {draft.imageUrl && <img className="prize-thumbnail" src={draft.imageUrl} alt="경품 이미지 미리보기" />}
-          <label className="secondary file-button"><ImagePlus size={18} /> {draft.imageUrl ? '이미지 교체' : '이미지 올리기'}
-            <input type="file" accept="image/png,image/jpeg,image/webp,image/gif" disabled={uploading || saving}
-              onChange={(event) => {
-                const file = event.currentTarget.files?.[0]
-                event.currentTarget.value = ''
-                if (file) void uploadImage(file)
-              }} />
+      <fieldset className="prize-basic">
+        <legend>기본 설정</legend>
+        <label className="field">물품 이름<input value={draft.name} required maxLength={70} onChange={(event) => set('name', event.target.value)} /></label>
+        <label className="field">짧은 설명<input value={draft.subtitle ?? draft.description ?? ''} placeholder="예: 1등 경품" maxLength={100}
+          onChange={(event) => setDraft((current) => ({ ...current, subtitle: event.target.value, description: undefined }))} /></label>
+        <section className="field" aria-label="경품 사진">
+          <b>사진</b>
+          <HStack as="section" gap={2} vAlign="center" wrap="wrap">
+            {draft.imageUrl && <img className="prize-thumbnail" src={draft.imageUrl} alt="경품 이미지 미리보기" />}
+            <label className="secondary file-button"><ImagePlus size={18} /> {draft.imageUrl ? '사진 바꾸기' : '사진 올리기'}
+              <input type="file" accept="image/png,image/jpeg,image/webp,image/gif" disabled={uploading || saving}
+                onChange={(event) => {
+                  const file = event.currentTarget.files?.[0]
+                  event.currentTarget.value = ''
+                  if (file) void uploadImage(file)
+                }} />
+            </label>
+            {draft.imageUrl && <Button label="사진 지우기" size="sm" isDisabled={uploading || saving}
+              onClick={() => { set('imageUrl', ''); setImageError('') }} />}
+            {defaultImage && draft.imageUrl !== defaultImage && <Button label="기본 사진 복원" size="sm" isDisabled={uploading || saving}
+              onClick={() => { set('imageUrl', defaultImage); setImageError('') }} />}
+          </HStack>
+          {uploading && <small role="status">이미지 처리 중…</small>}
+          {imageError && <p className="form-error" role="alert">{imageError}</p>}
+        </section>
+        <section className="form-grid prize-quantity">
+          {draft.dailyCap === null
+            ? <section className="field"><b>오늘 총 수량</b><p className="unlimited-quantity">무제한</p></section>
+            : <Stepper label="오늘 총 수량" value={draft.dailyCap} onChange={(value) => set('dailyCap', value)} />}
+          <label className="field">당첨 비율
+            <input type="number" min="0" step="any" inputMode="decimal" value={weight} required aria-label="당첨 비율"
+              aria-describedby="prize-weight-help" onChange={(event) => setWeight(event.target.value)} />
+            <small id="prize-weight-help">숫자가 클수록 잘 나와요</small>
           </label>
-          {draft.imageUrl && <Button label="이미지 제거" size="sm" isDisabled={uploading || saving}
-            onClick={() => { set('imageUrl', ''); setImageError('') }} />}
-          {defaultImage && draft.imageUrl !== defaultImage && <Button label="기본 이미지 복원" size="sm" isDisabled={uploading || saving}
-            onClick={() => { set('imageUrl', defaultImage); setImageError('') }} />}
-        </HStack>
-        {uploading && <small role="status">이미지 처리 중…</small>}
-        {imageError && <p className="form-error" role="alert">{imageError}</p>}
-      </section>
-      <section className="form-grid">
-        <label className="field">입력 가중치<input type="number" min="0" step="any" inputMode="decimal" value={weight} required onChange={(event) => setWeight(event.target.value)} /></label>
-        <label className="field">경품 색상<input type="color" value={draft.color} onChange={(event) => set('color', event.target.value)} /></label>
-        {draft.dailyCap !== null && <Stepper label="하루 한도" value={draft.dailyCap} onChange={(value) => set('dailyCap', value)} />}
-        <Stepper label="오늘 사용 수량" value={draft.todayUsed} onChange={(value) => set('todayUsed', value)} />
-      </section>
-      <Toggle label="하루 수량 제한 없음" checked={draft.dailyCap === null} detail="한도를 0개로 설정하면 이 경품의 추첨을 멈춰요."
-        onChange={(unlimited) => set('dailyCap', unlimited ? null : draft.todayUsed)} />
-      <Toggle label="시간대 균등 배분 (오전/오후/마감)" checked={draft.timePacingEnabled ?? false}
-        detail="하루 한도가 있는 경품에 적용돼요. 남은 수량은 다음 시간대로 넘어가요."
-        onChange={(value) => set('timePacingEnabled', value)} />
-      <Stepper label="최소 참여 후 오픈 (회)" value={draft.minDrawsRequired ?? 0} onChange={(value) => set('minDrawsRequired', value)} />
-      <Toggle label="추첨에 포함" checked={draft.enabled} onChange={(value) => set('enabled', value)} />
-      <Toggle label="꽝/참가상으로 표시" checked={draft.isLoser} onChange={(value) => set('isLoser', value)} />
+        </section>
+        <Toggle label="수량 제한 없이 뽑기" checked={draft.dailyCap === null}
+          onChange={(unlimited) => set('dailyCap', unlimited ? null : draft.todayUsed)} />
+        <Toggle label="시간대별 나눠 뽑기" checked={draft.dailyCap !== null && !!draft.timePacingEnabled}
+          disabled={draft.dailyCap === null}
+          detail={draft.dailyCap === null ? '오늘 총 수량을 정하면 켤 수 있어요.' : pacingHelp}
+          onChange={(value) => set('timePacingEnabled', value)} />
+      </fieldset>
+      <details className="admin-details">
+        <summary>세부 설정 (필요할 때만)</summary>
+        <section className="details-content">
+          <Stepper label="최소 참여 후 오픈 (회)" value={draft.minDrawsRequired ?? 0} onChange={(value) => set('minDrawsRequired', value)} />
+          <Stepper label="오늘 이미 나간 수량 직접 수정" value={draft.todayUsed} onChange={(value) => set('todayUsed', value)} />
+          <label className="field prize-color-field">룰렛 칸 색상<input type="color" value={draft.color} onChange={(event) => set('color', event.target.value)} /></label>
+          <Toggle label="꽝/참가상으로 표시" checked={draft.isLoser} onChange={(value) => set('isLoser', value)} />
+          <Toggle label="추첨에 포함" checked={draft.enabled} onChange={(value) => set('enabled', value)} />
+        </section>
+      </details>
       {saveError && <p className="form-error" role="alert">{saveError}</p>}
       <section className="form-actions">
         {remove && <button type="button" className="secondary danger" onClick={remove}><Trash2 size={17} /> 삭제</button>}
@@ -255,8 +273,9 @@ export function Admin({ store, change, close, error }: { store: Store; change: C
   const { available, usingFallback } = drawPool(stocked, count, slot)
   const probabilities = effectiveProbabilities(available)
   const percentage = new Map(probabilities.map(({ prize, effectivePct }) => [prize.id, effectivePct]))
-  const pauses = new Map(stocked.map((prize) => [prize.id, pacingPauseLabel(prize, count, slot)]))
-  const weightTotal = prizes.reduce((sum, prize) => sum + (prize.enabled ? prize.weight : 0), 0)
+  const openPacedCount = available.reduce((sum, prize) =>
+    sum + (pacingAllowance(prize, usingFallback ? pacingSlots.length : slot)?.remaining ?? 0), 0)
+  const hasWeight = prizes.some((prize) => prize.enabled && prize.weight > 0)
   const update = (patch: Partial<Settings>) => change((current) => ({ ...current, settings: { ...current.settings, ...patch } }))
   const updatePrizes = (apply: (items: Prize[]) => Prize[]) => change((current) => ({ ...current, prizes: apply(current.prizes) }))
 
@@ -275,67 +294,78 @@ export function Admin({ store, change, close, error }: { store: Store; change: C
   }
   const panels: ReactNode[] = [
     <>
-      <section className="admin-panel probability-panel">
-        <header className="panel-heading"><h3>실제 적용 확률</h3><button type="button" className="secondary" disabled={!weightTotal}
-          onClick={() => void updatePrizes(normalizeWeights)}><WandSparkles size={17} /> 100% 합계 맞추기</button></header>
-        <p className="muted">사용 중인 경품의 입력 가중치 합계 {weightTotal.toLocaleString('ko-KR', { maximumFractionDigits: 4 })} · 오늘 참여 {count.toLocaleString('ko-KR')}회</p>
-        {usingFallback && <p className="muted">모든 경품이 배분 조건을 기다리고 있어 재고가 남은 경품에서 추첨해요.</p>}
-        <section className="probability-bar" aria-label="경품별 실제 적용 확률">
-          {probabilities.map(({ prize, effectivePct }) => <i key={prize.id} title={prize.name + ' ' + probabilityLabel(effectivePct)}
-            style={{ '--prize-color': prize.color, '--share': effectivePct + '%' } as CSSProperties} />)}
+      <section className="admin-panel quick-guide" aria-label="경품 설정 순서">
+        <ol>
+          <li><b aria-hidden="true">①</b> 물품과 오늘 수량 입력</li>
+          <li><b aria-hidden="true">②</b> 당첨 비율 맞추기</li>
+          <li><b aria-hidden="true">③</b> ‘추첨 화면으로’ 누르기</li>
+        </ol>
+      </section>
+      <section className="admin-panel pacing-panel" aria-labelledby="pacing-heading">
+        <section>
+          <h3 id="pacing-heading">시간대별 나눠 뽑기</h3>
+          <p className="muted">{pacingHelp}</p>
         </section>
-        <ul className="probability-legend">{probabilities.map(({ prize, effectivePct }) => <li key={prize.id}>
-          <i className="prize-dot" style={{ '--prize-color': prize.color } as CSSProperties} />{prize.name} <b>{probabilityLabel(effectivePct)}</b>
-        </li>)}</ul>
-        {!probabilities.length && <p className="muted">추첨 가능한 경품이 없어요.</p>}
+        <ul className="pacing-slots" aria-label="오늘 추첨 시간대">
+          {pacingSlots.map(({ name }, index) => {
+            const active = slot === index + 1
+            return <li key={name} aria-current={active ? 'time' : undefined}>
+              <b>{name}</b>
+              {active && <small>지금 {openPacedCount.toLocaleString('ko-KR')}개 가능</small>}
+            </li>
+          })}
+        </ul>
+        {usingFallback && <p className="muted">지금 차례인 경품이 없어 남은 경품 전체에서 추첨해요.</p>}
       </section>
       <section className="admin-panel">
-        <header className="panel-heading"><h3>경품 목록</h3><section className="action-group">
-          <button type="button" className="secondary" onClick={() => confirm('오늘 수량 초기화', '모든 경품의 오늘 사용 수량을 0으로 돌려요. 추첨 기록은 보관돼요.',
-            () => updatePrizes((items) => items.map((item) => ({ ...item, todayUsed: 0 }))))}><RotateCcw size={17} /> 오늘 수량 초기화</button>
-          <button type="button" className="primary" onClick={() => setEditing({ existing: false, prize: { id: newId(), name: '', weight: 10, dailyCap: null, todayUsed: 0, isLoser: false, color: '#bca9ff', enabled: true, timePacingEnabled: false, minDrawsRequired: 0 } })}>
+        <header className="panel-heading"><h3>경품 목록</h3>
+          <button type="button" className="primary" onClick={() => setEditing({ existing: false, prize: { id: newId(), name: '', weight: 10, dailyCap: 0, todayUsed: 0, isLoser: false, color: '#bca9ff', enabled: true, timePacingEnabled: false, minDrawsRequired: 0 } })}>
             <Plus size={18} /> 경품 추가
           </button>
-        </section></header>
-        {prizes.length > 0 && <p className="muted">시간대별 배분 현황 · {pacingSlots.map(({ name }) => name).join(' · ')}</p>}
+        </header>
         <ul className="manage-prizes">{prizes.map((prize) => {
           const stock = remaining(prize)
-          const allowance = pacingAllowance(prize, slot)
-          const pacingDetail = allowance
-            ? `${pacingSlots[slot - 1].name} · 현재 구간 ${allowance.cap.toLocaleString('ko-KR')}개 중 ${allowance.remaining.toLocaleString('ko-KR')}개 가능`
-            : stock === null ? '하루 한도 필요' : undefined
           const edit = () => setEditing({ prize, existing: true })
           return <li key={prize.id}>
-            {prize.imageUrl ? <img className="prize-thumbnail" src={prize.imageUrl} alt="" />
-              : <i className="prize-dot" style={{ '--prize-color': prize.color } as CSSProperties} />}
-            <section className="manage-name"><b>{prize.name}</b><small>{[prize.subtitle || prize.description, !prize.enabled ? '사용 안 함' : '', prize.isLoser ? '꽝/참가상' : ''].filter(Boolean).join(' · ')}</small></section>
-            <section className="manage-number"><small>입력 가중치</small><b>{prize.weight.toLocaleString('ko-KR', { maximumFractionDigits: 4 })}</b></section>
-            <section className="manage-number is-probability"><small>실제 확률</small><b>{probabilityLabel(percentage.get(prize.id) ?? 0)}</b>
-              {pauses.get(prize.id) && <small className="pacing-status">{pauses.get(prize.id)}</small>}
+            <section className="manage-item">
+              {prize.imageUrl ? <img className="prize-thumbnail" src={prize.imageUrl} alt="" />
+                : <i className="prize-thumbnail manage-placeholder" aria-hidden="true"><Package size={22} /></i>}
+              <section className="manage-name"><b>{prize.name}</b>
+                <small>{[prize.subtitle || prize.description, !prize.enabled ? '추첨에서 제외' : '', prize.isLoser ? '꽝/참가상' : ''].filter(Boolean).join(' · ')}</small>
+              </section>
             </section>
-            <section className="manage-number"><small>오늘 사용 / 한도</small><b>{prize.todayUsed} / {prize.dailyCap ?? '무제한'}</b></section>
-            <button type="button" className="icon-button manage-edit" aria-label={prize.name + ' 수정'} onClick={edit}><Pencil size={17} /></button>
-            <HStack as="section" className="manage-prize-controls" gap={4} vAlign="center" wrap="wrap">
-              <HStack as="section" gap={2} vAlign="center" wrap="wrap">
-                <b>남은 재고</b>
-                {stock !== null && <button type="button" className="icon-button" aria-label={prize.name + ' 남은 재고 1개 줄이기'}
+            <section className="manage-number">
+              <small>남은 개수</small>
+              <HStack as="section" className="stock-stepper" gap={2} vAlign="center">
+                {stock !== null && <button type="button" className="icon-button" aria-label={prize.name + ' 남은 개수 1개 줄이기'}
                   disabled={stock === 0} onClick={() => adjustStock(prize.id, -1)}><Minus size={18} /></button>}
-                <output aria-label={prize.name + ' 남은 재고'}>{stock === null ? '무제한' : stock.toLocaleString('ko-KR') + '개'}</output>
-                {stock === null ? <button type="button" className="secondary" onClick={edit}>한도 설정</button>
-                  : <button type="button" className="icon-button" aria-label={prize.name + ' 남은 재고 1개 늘리기'}
-                    disabled={prize.dailyCap === Number.MAX_SAFE_INTEGER || prize.todayUsed === Number.MAX_SAFE_INTEGER}
-                    onClick={() => adjustStock(prize.id, 1)}><Plus size={18} /></button>}
+                <output aria-label={prize.name + ' 남은 개수'}>{stock === null ? '무제한' : stock.toLocaleString('ko-KR') + '개'}</output>
+                {stock !== null && <button type="button" className="icon-button" aria-label={prize.name + ' 남은 개수 1개 늘리기'}
+                  disabled={prize.dailyCap === Number.MAX_SAFE_INTEGER || prize.todayUsed === Number.MAX_SAFE_INTEGER}
+                  onClick={() => adjustStock(prize.id, 1)}><Plus size={18} /></button>}
               </HStack>
-              <Toggle label={allowance ? '시간대 배분 ON' : '시간대 배분 OFF'} detail={pacingDetail}
-                accessibleLabel={prize.name + ' 시간대 배분'} checked={allowance !== null} disabled={stock === null}
-                onChange={(enabled) => void updatePrizes((items) => items.map((item) => item.id === prize.id && item.dailyCap !== null
-                  ? { ...item, timePacingEnabled: enabled } : item))} />
-            </HStack>
+            </section>
+            <section className="manage-number is-probability"><small>실제 당첨 확률</small><b>{probabilityLabel(percentage.get(prize.id) ?? 0)}</b></section>
+            <Toggle label="시간대 나눠 뽑기" accessibleLabel={prize.name + ' 시간대 나눠 뽑기'}
+              checked={stock !== null && !!prize.timePacingEnabled} disabled={stock === null}
+              onChange={(enabled) => void updatePrizes((items) => items.map((item) => item.id === prize.id && item.dailyCap !== null
+                ? { ...item, timePacingEnabled: enabled } : item))} />
+            <button type="button" className="secondary manage-edit" aria-label={prize.name + ' 수정'} onClick={edit}><Pencil size={16} /> 수정</button>
           </li>
         })}</ul>
-        {!prizes.length && <p className="empty-admin"><Package size={18} /> 경품을 추가하거나 기본 프리셋을 불러와 주세요.</p>}
-        <button type="button" className="secondary preset" onClick={() => confirm('기본 프리셋 불러오기', '현재 경품과 사용 수량을 2026 소프트웨어웨이브 기본 프리셋으로 바꿔요. 기존 추첨 기록은 보관돼요.',
-          () => updatePrizes(() => presetPrizes()))}><Package size={17} /> 기본 프리셋 불러오기</button>
+        {!prizes.length && <p className="empty-admin"><Package size={18} /> 경품을 추가하거나 목록 관리에서 기본 경품을 불러와 주세요.</p>}
+        <details className="admin-details">
+          <summary>목록 관리</summary>
+          <section className="details-content action-group">
+            <button type="button" className="secondary" disabled={!hasWeight} onClick={() => void updatePrizes(normalizeWeights)}>
+              <WandSparkles size={17} /> 당첨 비율 합계를 100으로 맞추기
+            </button>
+            <button type="button" className="secondary" onClick={() => confirm('오늘 나간 수량 초기화', '모든 경품의 오늘 나간 수량을 0으로 돌려요. 추첨 기록은 보관돼요.',
+              () => updatePrizes((items) => items.map((item) => ({ ...item, todayUsed: 0 }))))}><RotateCcw size={17} /> 오늘 나간 수량 초기화</button>
+            <button type="button" className="secondary" onClick={() => confirm('기본 경품 불러오기', '현재 경품과 수량을 2026 소프트웨어웨이브 기본 경품으로 바꿔요. 기존 추첨 기록은 보관돼요.',
+              () => updatePrizes(() => presetPrizes()))}><Package size={17} /> 기본 경품 불러오기</button>
+          </section>
+        </details>
       </section>
     </>,
     <>
@@ -349,11 +379,11 @@ export function Admin({ store, change, close, error }: { store: Store; change: C
       </section></section>
       <section className="admin-panel"><h3>화면 및 소리</h3>
         <Toggle label="추첨 화면에서 방식 바꾸기 허용" checked={settings.allowModeSwitch} onChange={(value) => void update({ allowModeSwitch: value })} />
-        <Toggle label="룰렛 칸 크기 동일하게" detail="경품별 당첨 확률은 입력한 가중치를 따라요." checked={settings.equalSlices} onChange={(value) => void update({ equalSlices: value })} />
+        <Toggle label="룰렛 칸 크기 동일하게" detail="경품별 당첨 확률은 설정한 당첨 비율을 따라요." checked={settings.equalSlices} onChange={(value) => void update({ equalSlices: value })} />
         <Toggle label="참여자 정보 입력" detail="추첨 전에 이름과 전화번호를 받아요." checked={settings.participantInput} onChange={(value) => void update({ participantInput: value })} />
         <Toggle label="남은 경품 현황 표시" checked={settings.showStock} onChange={(value) => void update({ showStock: value })} />
         <Toggle label="효과음 사용" checked={settings.sound} onChange={(value) => void update({ sound: value })} />
-        <Toggle label="유휴 대기 화면 (어트랙트 모드)" checked={settings.attractEnabled ?? true}
+        <Toggle label="대기 안내 화면" detail="아무도 안 누르면 ‘터치해 보세요’ 안내를 띄워요." checked={settings.attractEnabled ?? true}
           onChange={(value) => void update({ attractEnabled: value })} />
         <label className="field">대기 화면 시작 시간
           <select value={settings.attractIdleSeconds ?? defaultAttractIdleSeconds} disabled={settings.attractEnabled === false}
@@ -369,7 +399,7 @@ export function Admin({ store, change, close, error }: { store: Store; change: C
 
   return <main className="admin-shell">
     <header className="admin-header"><section><i className="status-emblem"><SlidersHorizontal size={22} /></i><h1>추첨 관리자</h1></section>
-      <button type="button" className="secondary" onClick={close}><ArrowLeft size={18} /> 추첨 화면으로</button></header>
+      <button type="button" className="primary" onClick={close}><ArrowLeft size={18} /> 추첨 화면으로</button></header>
     <nav className="admin-nav" aria-label="관리자 메뉴">{tabs.map(({ short, name, icon: Icon }, index) => <button type="button" aria-label={name} key={name}
       aria-current={tab === index ? 'page' : undefined} onClick={() => setTab(index)}><Icon size={18} /> {short}</button>)}</nav>
     <VStack as="section" gap={4} className="admin-content"><h2>{tabs[tab].name}</h2>{error && <p role="alert" className="form-error">{error}</p>}{panels[tab]}</VStack>

@@ -66,7 +66,7 @@ function Stock({ store }: { store: Store }) {
       })}
       {!stock.length && <li className="stock-empty">표시할 경품이 없어요.</li>}
     </ul>
-    <p className="stock-total"><span><PackageOpen size={16} /> 남은 수량</span><b>{finite ? total.toLocaleString('ko-KR') + '개' : '무제한'}</b></p>
+    <p className="stock-total"><small><PackageOpen size={16} /> 남은 수량</small><b>{finite ? total.toLocaleString('ko-KR') + '개' : '무제한'}</b></p>
   </aside>
 }
 
@@ -229,12 +229,12 @@ export default function App() {
     {admin ? <Admin store={store} change={change} close={() => { setAdmin(false); window.scrollTo(0, 0) }} error={error} /> :
       <main className="kiosk" ref={kiosk} tabIndex={-1}>
         <header className="kiosk-header" inert={attracting}>
-          <section className="brand"><img src={settings.logo || asset('icons/icon-192.png')} alt="" width={44} height={44} />
+          <section className="brand"><img src={settings.logo || asset('icons/icon-192.png')} alt="" width={36} height={36} />
             <section><b>{settings.title}</b>{settings.subtitle && <small>{settings.subtitle}</small>}</section>
           </section>
           <section className="header-actions">
             <p className="sound-state" title={settings.sound ? '효과음 켜짐' : '효과음 꺼짐'}>
-              {settings.sound ? <Volume2 size={17} /> : <VolumeX size={17} />} <span>{settings.sound ? '효과음 켜짐' : '효과음 꺼짐'}</span>
+              {settings.sound ? <Volume2 size={17} /> : <VolumeX size={17} />} <small>{settings.sound ? '효과음 켜짐' : '효과음 꺼짐'}</small>
             </p>
             <HiddenEntry open={() => setPin(true)} disabled={pending || !!round || target !== null} />
           </section>
@@ -242,8 +242,7 @@ export default function App() {
         <section className={'kiosk-layout' + (settings.showStock ? ' has-stock' : '')} inert={attracting}>
           <section className="play-column">
             <header className="play-heading">
-              <p className="mode-label"><ModeIcon size={16} aria-hidden="true" /> {modes[mode].name}</p>
-              <h1>행운을 뽑아 보세요!</h1>
+              <h1><ModeIcon size={22} aria-hidden="true" /> {modes[mode].name}</h1>
               <p className="play-instruction">{modes[mode].instruction}</p>
             </header>
             {settings.allowModeSwitch && <nav className="mode-switcher" aria-label="추첨 방식">

@@ -9,6 +9,11 @@ export const modeIcons = { wheel: Aperture, cards: Sparkles, capsule: CircleDot 
 export const reducedMotion = () => matchMedia('(prefers-reduced-motion: reduce)').matches
 export interface Round { prize: Prize; displayed: Prize[]; cardAlternatives: Prize[]; mode: Mode; equal: boolean; sound: boolean; target: number }
 const cardSlots = [0, 1, 2, 3, 4, 5]
+const mascots = [
+  'images/characters/meister-school.png',
+  'images/characters/meister-sw.png',
+  'images/characters/meister-game.png',
+].map((path) => import.meta.env.BASE_URL + path)
 const degree = Math.PI / 180
 const wheelRadius = 220
 const pinInset = 13
@@ -264,7 +269,7 @@ function Wheel({ prizes, equal, round, finish }: { prizes: Prize[]; equal: boole
     </i>
     <i className="wheel-gloss" aria-hidden="true" />
     <i ref={pointer} className="wheel-pointer" aria-hidden="true" />
-    <i className="wheel-hub" aria-hidden="true"><Sparkles size={27} /></i>
+    <i className="wheel-hub" aria-hidden="true"><img className="hub-mascot" src={mascots[0]} alt="" /></i>
   </figure>
 }
 
@@ -290,7 +295,7 @@ function Cards({ round, disabled, draw, accents, shuffling }: DrawObjectProps & 
         className={'flip-card' + (selected ? ' is-selected' : '')}
         aria-label={cardNo + 1 + '번 카드 뒤집기'} disabled={disabled} onClick={() => draw(index)}>
         <i className="card-body" aria-hidden="true">
-          <i className="card-face card-front"><i className="card-medallion"><Sparkles /></i><b>{String(cardNo + 1).padStart(2, '0')}</b></i>
+          <i className="card-face card-front"><i className="card-medallion"><img className="card-mascot" src={mascots[cardNo % mascots.length]} alt="" /></i><b>{String(cardNo + 1).padStart(2, '0')}</b></i>
           <i className="card-face card-back">{prize && <PrizePreview prize={prize} />}</i>
         </i>
       </button>
@@ -301,6 +306,7 @@ function Cards({ round, disabled, draw, accents, shuffling }: DrawObjectProps & 
 function Capsule({ round, disabled, draw, shaking, shake }: DrawObjectProps & { shaking: boolean; shake: () => void }) {
   return <figure className={'capsule-stage' + (round ? ' is-drawing' : '') + (shaking ? ' is-shaking' : '')} aria-label="캡슐 뽑기 기계">
     <button type="button" className="capsule-dome" aria-label="캡슐통 흔들기" disabled={disabled} onClick={shake}>
+      <img className="dome-mascot" src={mascots[1]} alt="" aria-hidden="true" />
       {cardSlots.map((index) => <i key={index} className={'machine-ball ball-' + index} data-accent={index} aria-hidden="true" />)}
     </button>
     <section className="capsule-base">

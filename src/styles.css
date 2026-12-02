@@ -245,6 +245,7 @@ button:disabled:not(.flip-card):not(.capsule-dial) { opacity: .53; }
 }
 .wheel-hub::after { content: ''; position: absolute; inset: 22%; border-radius: 50%; background: radial-gradient(circle at 36% 28%, #ffffff8c, transparent 58%); pointer-events: none; }
 .wheel-hub svg { position: relative; width: 38%; height: 38%; }
+.hub-mascot { position: relative; z-index: 1; width: 54%; height: 54%; object-fit: contain; filter: drop-shadow(0 1px 2px #00000040); pointer-events: none; }
 
 .stock-panel { min-width: 0; border: 1px solid var(--hairline); background: var(--surface); border-radius: 20px; padding: var(--spacing-4); }
 .stock-header { display: flex; align-items: center; gap: var(--spacing-3); margin-bottom: var(--spacing-2); }
@@ -489,6 +490,7 @@ button:disabled:not(.flip-card):not(.capsule-dial) { opacity: .53; }
   box-shadow: 0 0 0 var(--spacing-1) color-mix(in srgb, var(--panel-raised) 85%, transparent);
 }
 .card-medallion svg { width: 48%; height: 48%; }
+.card-mascot { width: 72%; height: 72%; object-fit: contain; opacity: .9; pointer-events: none; }
 .card-front b {
   font-size: var(--text-lg);
   font-weight: 800;
@@ -587,6 +589,7 @@ button:disabled:not(.flip-card):not(.capsule-dial) { opacity: .53; }
 }
 .capsule-dome:disabled { cursor: default; }
 .capsule-dome::after { content: ''; position: absolute; left: 14%; top: 10%; width: 20%; height: 62%; rotate: 28deg; background: linear-gradient(90deg, #ffffff38, #ffffff0d); border-radius: 80%; }
+.dome-mascot { position: absolute; left: 50%; top: 48%; translate: -50% -50%; width: 42%; height: 42%; object-fit: contain; opacity: .22; pointer-events: none; }
 .machine-ball {
   position: absolute; display: grid; place-content: center; width: 29%; aspect-ratio: 1; border-radius: 50%; bottom: 11%;
   background:

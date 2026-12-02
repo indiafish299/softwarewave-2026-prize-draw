@@ -87,9 +87,9 @@ function PrizeEditor({ prize, close, save, remove, saveError }: { prize: Prize; 
                   if (file) void uploadImage(file)
                 }} />
             </label>
-            {draft.imageUrl && <Button label="사진 지우기" size="sm" isDisabled={uploading || saving}
+            {draft.imageUrl && <Button label="사진 지우기" size="lg" isDisabled={uploading || saving}
               onClick={() => { set('imageUrl', ''); setImageError('') }} />}
-            {defaultImage && draft.imageUrl !== defaultImage && <Button label="기본 사진 복원" size="sm" isDisabled={uploading || saving}
+            {defaultImage && draft.imageUrl !== defaultImage && <Button label="기본 사진 복원" size="lg" isDisabled={uploading || saving}
               onClick={() => { set('imageUrl', defaultImage); setImageError('') }} />}
           </HStack>
           {uploading && <small role="status">이미지 처리 중…</small>}
@@ -133,7 +133,6 @@ function PrizeEditor({ prize, close, save, remove, saveError }: { prize: Prize; 
 
 function Branding({ settings, update }: { settings: Settings; update: (patch: Partial<Settings>) => Promise<boolean> }) {
   const [title, setTitle] = useState(settings.title)
-  const [subtitle, setSubtitle] = useState(settings.subtitle)
   const [pin, setPin] = useState('')
   const [note, setNote] = useState('')
   const [error, setError] = useState('')
@@ -150,11 +149,10 @@ function Branding({ settings, update }: { settings: Settings; update: (patch: Pa
       event.preventDefault()
       if (!title.trim()) { setError('행사 제목을 입력해 주세요.'); return }
       setError('')
-      void update({ title: title.trim(), subtitle: subtitle.trim() }).then((ok) => { if (ok) setNote('행사 정보가 저장됐어요.') })
+      void update({ title: title.trim() }).then((ok) => { if (ok) setNote('행사 정보가 저장됐어요.') })
     }}>
       <h3>행사 정보</h3>
       <label className="field">행사 제목<input value={title} maxLength={70} required onChange={(event) => setTitle(event.target.value)} /></label>
-      <label className="field">행사 부제<input value={subtitle} maxLength={120} placeholder="추첨 화면에 함께 표시할 문구" onChange={(event) => setSubtitle(event.target.value)} /></label>
       <button type="submit" className="primary"><Check size={17} /> 행사 정보 저장</button>
     </form>
     <section className="admin-panel">
@@ -191,6 +189,8 @@ function Branding({ settings, update }: { settings: Settings; update: (patch: Pa
     {note && <p role="status" className="notice">{note}</p>}
   </section>
 }
+
+const recordColumns = ['추첨 시간', '경품', '결과', '추첨 방식', '이름', '전화번호']
 
 function Records({ store, restore }: { store: Store; restore: (store: Store) => void }) {
   const [date, setDate] = useState('')
@@ -229,13 +229,19 @@ function Records({ store, restore }: { store: Store; restore: (store: Store) => 
         <label className="field search-field">검색<input type="search" placeholder="경품, 이름 또는 전화번호" value={query} onChange={(event) => { setQuery(event.target.value); setPage(1) }} /></label>
       </section>
       {rows.length ? <>
-        <section className="table-wrap" tabIndex={0} aria-label="추첨 기록 표">
-          <table><thead><tr><th>추첨 시간</th><th>경품</th><th>결과</th><th>추첨 방식</th><th>이름</th><th>전화번호</th></tr></thead>
-            <tbody>{rows.slice((currentPage - 1) * 25, currentPage * 25).map((row) => <tr key={row.id}>
-              <td>{row.date} {new Date(row.timestamp).toLocaleTimeString('ko-KR')}</td><td>{row.prizeName}</td><td>{row.isLoser ? '꽝/참가상' : '당첨'}</td>
-              <td>{modes[row.mode].name}</td><td>{row.participant?.name || '—'}</td><td>{row.participant?.phone || '—'}</td>
-            </tr>)}</tbody></table>
-        </section>
+        <table className="records-table" role="table" aria-label="추첨 기록 표">
+          <thead role="rowgroup"><tr role="row">{recordColumns.map((label) => <th scope="col" role="columnheader" key={label}>{label}</th>)}</tr></thead>
+          <tbody role="rowgroup">{rows.slice((currentPage - 1) * 25, currentPage * 25).map((row) => {
+            const values = [
+              row.date + ' ' + new Date(row.timestamp).toLocaleTimeString('ko-KR'),
+              row.prizeName, row.isLoser ? '꽝/참가상' : '당첨', modes[row.mode].name,
+              row.participant?.name || '—', row.participant?.phone || '—',
+            ]
+            return <tr role="row" key={row.id}>{recordColumns.map((label, index) => <td role="cell" key={label}>
+              <small aria-hidden="true">{label}</small>{values[index]}
+            </td>)}</tr>
+          })}</tbody>
+        </table>
         {pages > 1 && <section className="pagination"><button className="secondary" disabled={currentPage === 1} onClick={() => setPage(currentPage - 1)}>이전</button>
           <p>{currentPage} / {pages}</p><button className="secondary" disabled={currentPage === pages} onClick={() => setPage(currentPage + 1)}>다음</button></section>}
       </> : <p className="empty-admin">{store.history.length ? '조건에 맞는 기록이 없어요.' : '아직 추첨 기록이 없어요.'}</p>}

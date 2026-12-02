@@ -85,17 +85,21 @@ function Wheel({ prizes, equal, round, finish }: { prizes: Prize[]; equal: boole
         ctx.textBaseline = 'middle'
         ctx.fillStyle = inkFor(prize.color)
         // Narrow slices get one line so the name has the full wedge to itself.
-        const maxSize = Math.min(28, 2 * 68 * Math.tan(Math.min(sweep / 2, 45) * degree))
+        const labelHeight = 2 * 68 * Math.tan(Math.min(sweep / 2, 45) * degree)
+        const maxSize = Math.min(32, labelHeight)
+        const unitsPerPixel = 440 / element.clientWidth
+        const minSize = Math.min(maxSize, 15 * unitsPerPixel)
         const font = (size: number) => `850 ${size}px ${family}`
         ctx.font = font(maxSize)
-        const fittedSize = Math.max(Math.min(14, maxSize), Math.min(maxSize, maxSize * width / ctx.measureText(prize.name).width))
+        const fittedSize = Math.max(minSize, Math.min(maxSize, maxSize * width / ctx.measureText(prize.name).width))
         ctx.font = font(fittedSize)
         const subtitle = prize.subtitle || prize.description
-        const showSubtitle = !!subtitle && sweep >= 36
-        ctx.fillText(fitLabel(ctx, prize.name, width), x, showSubtitle ? -10 : 0)
+        const subtitleSize = 16 * unitsPerPixel
+        const showSubtitle = !!subtitle && labelHeight >= fittedSize + subtitleSize + 6
+        ctx.fillText(fitLabel(ctx, prize.name, width), x, showSubtitle ? -(subtitleSize + 6) / 2 : 0)
         if (showSubtitle) {
-          ctx.font = '700 15px ' + family
-          ctx.fillText(fitLabel(ctx, subtitle, width), x, 15)
+          ctx.font = `700 ${subtitleSize}px ${family}`
+          ctx.fillText(fitLabel(ctx, subtitle, width), x, (fittedSize + 6) / 2)
         }
         ctx.restore()
       }

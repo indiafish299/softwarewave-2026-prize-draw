@@ -42,9 +42,9 @@ export function PinDialog({ verify, close, initial }: { verify: (pin: string) =>
       </section>
       {fail && <p className="form-error" role="alert">PIN이 맞지 않아요. 다시 입력해 주세요.</p>}
       <section className="pin-grid" aria-label="숫자 키패드">
-        {['1', '2', '3', '4', '5', '6', '7', '8', '9'].map((digit) => <button type="button" key={digit} onClick={() => enter(digit)}>{digit}</button>)}
+        {['1', '2', '3', '4', '5', '6', '7', '8', '9'].map((digit) => <button type="button" className="pin-digit" key={digit} onClick={() => enter(digit)}>{digit}</button>)}
         <button type="button" onClick={() => { setPin(''); setFail(false) }}>지우기</button>
-        <button type="button" onClick={() => enter('0')}>0</button>
+        <button type="button" className="pin-digit" onClick={() => enter('0')}>0</button>
         <button type="button" aria-label="한 자리 지우기" onClick={() => setPin(pin.slice(0, -1))}><Delete size={20} /></button>
       </section>
       {initial && <p className="pin-hint"><CircleHelp size={15} /> 초기 PIN은 0000이에요.</p>}

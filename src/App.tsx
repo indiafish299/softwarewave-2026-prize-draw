@@ -230,11 +230,11 @@ export default function App() {
       <main className="kiosk" ref={kiosk} tabIndex={-1}>
         <header className="kiosk-header" inert={attracting}>
           <section className="brand"><img src={settings.logo || asset('icons/icon-192.png')} alt="" width={36} height={36} />
-            <section><b>{settings.title}</b>{settings.subtitle && <small>{settings.subtitle}</small>}</section>
+            <h1>{settings.title}</h1>
           </section>
           <section className="header-actions">
             <p className="sound-state" title={settings.sound ? '효과음 켜짐' : '효과음 꺼짐'}>
-              {settings.sound ? <Volume2 size={17} /> : <VolumeX size={17} />} <small>{settings.sound ? '효과음 켜짐' : '효과음 꺼짐'}</small>
+              {settings.sound ? <Volume2 size={17} /> : <VolumeX size={17} />} <strong>{settings.sound ? '효과음 켜짐' : '효과음 꺼짐'}</strong>
             </p>
             <HiddenEntry open={() => setPin(true)} disabled={pending || !!round || target !== null} />
           </section>
@@ -242,7 +242,7 @@ export default function App() {
         <section className={'kiosk-layout' + (settings.showStock ? ' has-stock' : '')} inert={attracting}>
           <section className="play-column">
             <header className="play-heading">
-              <h1><ModeIcon size={22} aria-hidden="true" /> {modes[mode].name}</h1>
+              <h2><ModeIcon size={27} aria-hidden="true" /> {modes[mode].name}</h2>
               <p className="play-instruction">{modes[mode].instruction}</p>
             </header>
             {settings.allowModeSwitch && <nav className="mode-switcher" aria-label="추첨 방식">
@@ -250,7 +250,7 @@ export default function App() {
                 const Icon = modeIcons[key]
                 return <button type="button" aria-pressed={settings.mode === key} disabled={pending || !!round || target !== null}
                   onClick={() => void change((current) => current.settings.allowModeSwitch
-                    ? ({ ...current, settings: { ...current.settings, mode: key } }) : current)} key={key}><Icon size={16} /> {modes[key].name}</button>
+                    ? ({ ...current, settings: { ...current.settings, mode: key } }) : current)} key={key}><Icon size={22} aria-hidden="true" /> {modes[key].name}</button>
               })}
             </nav>}
             {blocked && <p className="draw-notice" role="status">

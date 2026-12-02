@@ -307,7 +307,9 @@ function Capsule({ round, disabled, draw, shaking, shake }: DrawObjectProps & { 
   return <figure className={'capsule-stage' + (round ? ' is-drawing' : '') + (shaking ? ' is-shaking' : '')} aria-label="캡슐 뽑기 기계">
     <button type="button" className="capsule-dome" aria-label="캡슐통 흔들기" disabled={disabled} onClick={shake}>
       <img className="dome-mascot" src={mascots[1]} alt="" aria-hidden="true" />
-      {cardSlots.map((index) => <i key={index} className={'machine-ball ball-' + index} data-accent={index} aria-hidden="true" />)}
+      {cardSlots.map((index) => <i key={index} className={'machine-ball ball-' + index} data-accent={index} aria-hidden="true">
+        <img className="ball-mascot" src={mascots[index % mascots.length]} alt="" />
+      </i>)}
     </button>
     <section className="capsule-base">
       <button type="button" className="capsule-dial" aria-label="기계 손잡이 돌리기" disabled={disabled} onClick={() => draw(0)}><RotateCw size={29} /></button>
@@ -316,7 +318,8 @@ function Capsule({ round, disabled, draw, shaking, shake }: DrawObjectProps & { 
     {round && <i className="dropped-ball" aria-hidden="true"
       ref={(element) => { element?.style.setProperty('--piece', round.prize.color) }}>
       <i className="capsule-shell">
-        <i className="ball-half top" /><i className="ball-half bottom" />
+        <i className="ball-half top"><img className="ball-mascot dropped-mascot" src={mascots[0]} alt="" /></i>
+        <i className="ball-half bottom" />
       </i>
       <i className="capsule-preview"><PrizePreview prize={round.prize} /></i>
     </i>}

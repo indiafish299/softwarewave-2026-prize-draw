@@ -12,7 +12,7 @@ export function Modal({ title, children, close, className = '', initialFocus }: 
   useEffect(() => {
     const dialog = ref.current!
     dialog.showModal()
-    if (initialFocus) dialog.querySelector<HTMLElement>(initialFocus)?.focus()
+    if (initialFocus) dialog.querySelector<HTMLElement>(initialFocus)?.focus({ preventScroll: true })
     return () => { if (dialog.open) dialog.close() }
   }, [initialFocus])
   return <dialog ref={ref} className={'modal ' + className} aria-label={title} onCancel={(event) => { event.preventDefault(); close() }}>

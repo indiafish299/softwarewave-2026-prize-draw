@@ -6,11 +6,13 @@ export function remaining(prize: Prize): number | null {
 
 export const untilStockRunsOut = '재고 소진 시까지'
 
-export function stockLabel(counts: readonly (number | null)[]) {
+export function stockSummary(counts: readonly (number | null)[]) {
   const fixed = counts.filter((count) => count !== null)
-  const total = fixed.reduce((sum, count) => sum + count, 0).toLocaleString('ko-KR') + '개'
-  if (fixed.length === counts.length) return total
-  return fixed.length ? total + ' + ' + untilStockRunsOut : untilStockRunsOut
+  const hasUnlimited = fixed.length < counts.length
+  const quantity = fixed.length || !hasUnlimited
+    ? fixed.reduce((sum, count) => sum + count, 0).toLocaleString('ko-KR') + '개'
+    : undefined
+  return { quantity, hasUnlimited }
 }
 
 export function stockedPrizes(prizes: Prize[]) {

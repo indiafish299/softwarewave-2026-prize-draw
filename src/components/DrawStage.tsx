@@ -9,6 +9,9 @@ export const reducedMotion = () => matchMedia('(prefers-reduced-motion: reduce)'
 export interface Round { prize: Prize; displayed: Prize[]; mode: Mode; equal: boolean; sound: boolean; target: number }
 const colors = ['#f0d17a', '#bca9ff', '#82d8b8', '#91b5f6', '#f4a4ad', '#c0c7df']
 const degree = Math.PI / 180
+const wheelRadius = 220
+const pinInset = 13
+const pinRadius = 5.2
 const mod = (number: number) => ((number % 360) + 360) % 360
 
 function inkFor(hex: string) {
@@ -17,11 +20,120 @@ function inkFor(hex: string) {
   return channels[0] * 0.2126 + channels[1] * 0.7152 + channels[2] * 0.0722 > 0.18 ? '#101521' : '#ffffff'
 }
 
-function fitLabel(ctx: CanvasRenderingContext2D, label: string, max: number) {
-  if (ctx.measureText(label).width <= max) return label
-  const characters = Array.from(label)
-  while (characters.length && ctx.measureText(characters.join('') + '…').width > max) characters.pop()
-  return characters.length ? characters.join('') + '…' : ''
+const graphemes = typeof Intl.Segmenter === 'function' ? new Intl.Segmenter('ko', { granularity: 'grapheme' }) : undefined
+const splitLabel = (text: string) => graphemes
+  ? Array.from(graphemes.segment(text), ({ segment }) => segment)
+  : Array.from(text)
+
+function drawSliceLabel(
+  ctx: CanvasRenderingContext2D,
+  { prize, start, end }: ReturnType<typeof wheelSlices>[number],
+  { hubRadius, rimRadius, unitsPerPixel, family }: {
+    hubRadius: number; rimRadius: number; unitsPerPixel: number; family: string
+  },
+) {
+  const angle = ((start + end) / 2 - 90) * degree
+  const halfSweep = Math.min(90, (end - start) / 2) * degree
+  if (halfSweep <= 0) return
+  const flipped = Math.cos(angle) < 0
+  const direction = flipped ? -1 : 1
+  const gap = 3
+  const title = prize.name.replace(/\s+/g, ' ').trim()
+  const subtitle = (prize.subtitle || prize.description || '').replace(/\s+/g, ' ').trim()
+  const subtitlePrefix = splitLabel(subtitle).slice(0, 3).join('')
+  const words = title.split(' ')
+  const titlePairs = words.slice(1).map((_, index) => [
+    words.slice(0, index + 1).join(' '), words.slice(index + 1).join(' '),
+  ])
+
+  ctx.save()
+  ctx.rotate(angle + (flipped ? Math.PI : 0))
+  ctx.textAlign = 'left'
+  ctx.textBaseline = 'alphabetic'
+  ctx.fillStyle = inkFor(prize.color)
+
+  function measure(text: string, size: number, weight: number) {
+    const font = `${weight} ${size}px ${family}`
+    ctx.font = font
+    const { actualBoundingBoxLeft: left, actualBoundingBoxRight: right,
+      actualBoundingBoxAscent: ascent, actualBoundingBoxDescent: descent } = ctx.measureText(text)
+    return { text, font, left, width: left + right, ascent, descent }
+  }
+  type Line = ReturnType<typeof measure>
+
+  function place(lines: Line[]) {
+    const height = lines.reduce((total, line) => total + line.ascent + line.descent, gap * (lines.length - 1))
+    let top = -height / 2
+    return lines.map((line) => {
+      const y = top + line.ascent
+      top = y + line.descent + gap
+      const across = Math.max(Math.abs(y - line.ascent), Math.abs(y + line.descent))
+      // Every ink corner must clear the hub, both slice edges and the pin ring.
+      const inner = Math.max(hubRadius, (gap + across * Math.cos(halfSweep)) / Math.sin(halfSweep))
+      const outer = Math.sqrt(Math.max(0, rimRadius ** 2 - across ** 2))
+      const x = direction * (inner + outer) / 2 - line.width / 2 + line.left
+      return { ...line, x, y, fits: line.width <= outer - inner }
+    })
+  }
+
+  function fit(lines: Line[]) {
+    const positioned = place(lines)
+    return positioned.every((line) => line.fits) ? positioned : undefined
+  }
+
+  function shorten(text: string, tryLabel: (label: string) => ReturnType<typeof fit>) {
+    const characters = splitLabel(text)
+    while (characters.length > 1) {
+      characters.pop()
+      const candidate = tryLabel(characters.join('').trimEnd() + '…')
+      if (candidate) return candidate
+    }
+  }
+
+  function fitSubtitle(lines: Line[], titleSize: number) {
+    if (!subtitle) return
+    const largest = Math.min(21, titleSize * .78)
+    const smallest = Math.min(largest, 9 * unitsPerPixel)
+    const withSubtitle = (text: string, size: number) => fit([...lines, measure(text, size, 700)])
+    for (const size of [largest, (largest + smallest) / 2, smallest]) {
+      const candidate = withSubtitle(subtitle, size)
+      if (candidate) return candidate
+    }
+    if (withSubtitle(subtitlePrefix + '…', smallest)) return shorten(subtitle, (text) => withSubtitle(text, smallest))
+  }
+
+  const minSize = Math.min(30, 11 * unitsPerPixel)
+  const maxSize = Math.min(32, Math.max(minSize, 28 * unitsPerPixel))
+  let layout: ReturnType<typeof fit>
+  for (let size = maxSize; size >= minSize; size = size === minSize ? -1 : Math.max(minSize, size - 1)) {
+    const single = [measure(title, size, 850)]
+    const pairs = titlePairs.map((pair) => pair.map((line) => measure(line, size, 850)))
+      .sort((a, b) => Math.abs(a[0].width - a[1].width) - Math.abs(b[0].width - b[1].width))
+    for (const lines of [single, ...pairs]) {
+      const candidate = fit(lines)
+      if (!candidate) continue
+      layout = fitSubtitle(lines, size) ?? candidate
+      break
+    }
+    if (layout) break
+  }
+
+  // Labels beyond the readable capacity of the slice keep their full text in the stock list and result.
+  if (!layout) {
+    for (const size of [minSize, minSize * .8, minSize * .6]) {
+      const tryLabel = (label: string) => fit([measure(label, size, 850)])
+      layout = tryLabel(title) ?? shorten(title, tryLabel)
+      if (layout) {
+        layout = fitSubtitle([measure(layout[0].text, size, 850)], size) ?? layout
+        break
+      }
+    }
+  }
+  for (const line of layout ?? []) {
+    ctx.font = line.font
+    ctx.fillText(line.text, line.x, line.y)
+  }
+  ctx.restore()
 }
 
 function Wheel({ prizes, equal, round, finish }: { prizes: Prize[]; equal: boolean; round: Round | null; finish: () => void }) {
@@ -42,9 +154,10 @@ function Wheel({ prizes, equal, round, finish }: { prizes: Prize[]; equal: boole
       element.height = size
       const ctx = element.getContext('2d')
       if (!ctx) return
-      ctx.scale(size / 440, size / 440)
-      ctx.translate(220, 220)
-      const radius = 220
+      const radius = wheelRadius
+      const diameter = radius * 2
+      ctx.scale(size / diameter, size / diameter)
+      ctx.translate(radius, radius)
       const family = getComputedStyle(element).fontFamily || 'system-ui, sans-serif'
       ctx.beginPath(); ctx.arc(0, 0, radius, 0, Math.PI * 2); ctx.fillStyle = '#272b42'; ctx.fill()
       for (const { prize, start, end } of slices) {
@@ -70,55 +183,30 @@ function Wheel({ prizes, equal, round, finish }: { prizes: Prize[]; equal: boole
           ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(Math.cos(edge) * radius, Math.sin(edge) * radius); ctx.stroke()
         }
       }
-      for (const { prize, start, end } of slices) {
-        const middle = (start + end) / 2
-        const angle = (middle - 90) * degree
-        const sweep = end - start
-        if (sweep < 6) continue
-        ctx.save()
-        ctx.rotate(angle)
-        const flipped = Math.cos(angle) < 0
-        if (flipped) ctx.rotate(Math.PI)
-        const x = flipped ? -138 : 138
-        const width = 152
-        ctx.textAlign = 'center'
-        ctx.textBaseline = 'middle'
-        ctx.fillStyle = inkFor(prize.color)
-        // Narrow slices get one line so the name has the full wedge to itself.
-        const labelHeight = 2 * 68 * Math.tan(Math.min(sweep / 2, 45) * degree)
-        const maxSize = Math.min(32, labelHeight)
-        const unitsPerPixel = 440 / element.clientWidth
-        const minSize = Math.min(maxSize, 15 * unitsPerPixel)
-        const font = (size: number) => `850 ${size}px ${family}`
-        ctx.font = font(maxSize)
-        const fittedSize = Math.max(minSize, Math.min(maxSize, maxSize * width / ctx.measureText(prize.name).width))
-        ctx.font = font(fittedSize)
-        const subtitle = prize.subtitle || prize.description
-        const subtitleSize = 16 * unitsPerPixel
-        const showSubtitle = !!subtitle && labelHeight >= fittedSize + subtitleSize + 6
-        ctx.fillText(fitLabel(ctx, prize.name, width), x, showSubtitle ? -(subtitleSize + 6) / 2 : 0)
-        if (showSubtitle) {
-          ctx.font = `700 ${subtitleSize}px ${family}`
-          ctx.fillText(fitLabel(ctx, subtitle, width), x, (fittedSize + 6) / 2)
-        }
-        ctx.restore()
-      }
+      const unitsPerPixel = diameter / element.clientWidth
+      const hubRadius = (figure.current?.querySelector('.wheel-hub')?.clientWidth ?? 0) / 2 * unitsPerPixel + 7
+      const rimRadius = radius - pinInset - pinRadius - 5
+      for (const slice of slices) drawSliceLabel(ctx, slice, { hubRadius, rimRadius, unitsPerPixel, family })
       // Pegs at every slice edge: the pointer visibly catches on these while the wheel turns.
       if (slices.length > 1) for (const { start } of slices) {
         const edge = (start - 90) * degree
-        const px = Math.cos(edge) * (radius - 13)
-        const py = Math.sin(edge) * (radius - 13)
+        const px = Math.cos(edge) * (radius - pinInset)
+        const py = Math.sin(edge) * (radius - pinInset)
         const peg = ctx.createRadialGradient(px - 1.6, py - 1.6, 0.5, px, py, 5.5)
         peg.addColorStop(0, '#ffffff')
         peg.addColorStop(0.55, '#dcd6e8')
         peg.addColorStop(1, '#6f6a86')
-        ctx.beginPath(); ctx.arc(px, py, 5.2, 0, Math.PI * 2); ctx.fillStyle = peg; ctx.fill()
+        ctx.beginPath(); ctx.arc(px, py, pinRadius, 0, Math.PI * 2); ctx.fillStyle = peg; ctx.fill()
       }
     }
     render()
     const observer = new ResizeObserver(render)
     observer.observe(element)
-    return () => observer.disconnect()
+    document.fonts.addEventListener('loadingdone', render)
+    return () => {
+      observer.disconnect()
+      document.fonts.removeEventListener('loadingdone', render)
+    }
   }, [slices])
 
   useEffect(() => {

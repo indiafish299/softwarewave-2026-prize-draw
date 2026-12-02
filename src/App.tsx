@@ -2,8 +2,9 @@ import { useCallback, useEffect, useRef, useState, type CSSProperties, type Mous
 import { ChevronRight, CircleCheck, Gift, LockKeyhole, PackageOpen, Volume2, VolumeX, X } from 'lucide-react'
 import { defaultAttractIdleSeconds, defaultStore, localDate, modes, type Mode, type Participant, type Store } from './model'
 import { allocateDraw, readStore, rollover, storageKey, transact } from './utils/storage'
-import { nextPacingBoundary, remaining, stockedPrizes, stockLabel, untilStockRunsOut } from './utils/drawEngine'
+import { nextPacingBoundary, remaining, stockedPrizes, untilStockRunsOut } from './utils/drawEngine'
 import { prepareSound } from './utils/sound'
+import { StockValue } from './components/StockValue'
 import { Admin, type ChangeStore } from './components/Admin'
 import { AttractOverlay, DrawStage, modeIcons, type Round } from './components/DrawStage'
 import { asset, ParticipantDialog, PinDialog, ResultDialog } from './components/Dialogs'
@@ -55,16 +56,17 @@ function Stock({ store }: { store: Store }) {
     <ul className="stock-list">
       {stock.map((item) => {
         const count = remaining(item)
-        return <li key={item.id} className={count === 0 ? 'out-of-stock' : ''}>
+        const wideCount = count === null || count >= 100_000
+        return <li key={item.id} className={wideCount ? 'stock-wide' : count === 0 ? 'out-of-stock' : undefined}>
           {item.imageUrl ? <img className="prize-thumbnail" src={item.imageUrl} alt="" />
             : <i className="prize-dot" style={{ '--prize-color': item.color } as CSSProperties} />}
           <section><b>{item.name}</b>{(item.subtitle || item.description) && <small>{item.subtitle || item.description}</small>}</section>
-          <strong>{count === null ? untilStockRunsOut : count === 0 ? '소진' : <>{count}<small>개</small></>}</strong>
+          <strong className="stock-count">{count === null ? untilStockRunsOut : count === 0 ? '소진' : <>{count.toLocaleString('ko-KR')}<small>개</small></>}</strong>
         </li>
       })}
       {!stock.length && <li className="stock-empty">표시할 경품이 없어요.</li>}
     </ul>
-    <p className="stock-total"><small><PackageOpen size={16} /> 남은 수량</small><b>{stockLabel(stock.map(remaining))}</b></p>
+    <p className="stock-total"><small><PackageOpen size={16} /> 남은 수량</small><strong><StockValue counts={stock.map(remaining)} /></strong></p>
   </aside>
 }
 
@@ -232,7 +234,7 @@ export default function App() {
           </section>
           <section className="header-actions">
             <p className="sound-state" title={settings.sound ? '효과음 켜짐' : '효과음 꺼짐'}>
-              {settings.sound ? <Volume2 size={17} /> : <VolumeX size={17} />} <strong>{settings.sound ? '효과음 켜짐' : '효과음 꺼짐'}</strong>
+              {settings.sound ? <Volume2 size={17} aria-hidden="true" /> : <VolumeX size={17} aria-hidden="true" />} <strong>{settings.sound ? '효과음 켜짐' : '효과음 꺼짐'}</strong>
             </p>
             <HiddenEntry open={() => setPin(true)} disabled={pending || !!round || target !== null} />
           </section>

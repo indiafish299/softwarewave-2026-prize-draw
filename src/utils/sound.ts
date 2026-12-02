@@ -30,6 +30,9 @@ export const sounds = {
   shuffle: (reduced: boolean) => {
     for (const offset of reduced ? [0] : [0, .22, .39]) tone(680, .14, offset, .027, 170, 'triangle')
   },
+  rattle: (reduced: boolean) => {
+    for (const offset of reduced ? [0] : [0, .09, .18, .28, .39, .5]) tone(340, .048, offset, .036, 130, 'triangle')
+  },
   cards: (reduced: boolean) => {
     tone(290, .18, 0, .055, 820, 'triangle')
     if (!reduced) for (let index = 0; index < 5; index++) tone(480 + index * 40, .065, .22 + index * .09, .023, 230, 'triangle')

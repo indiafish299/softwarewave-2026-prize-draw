@@ -107,6 +107,17 @@ function Stock({ store, busy, change }: { store: Store; busy: boolean; change: C
     }))
   }
 
+  function toggleUnlimited(id: string) {
+    void change((current) => ({
+      ...current,
+      prizes: current.prizes.map((item) => {
+        if (item.id !== id || item.isLoser || item.weight <= 0) return item
+        if (item.dailyCap === null) return { ...item, dailyCap: Math.max(10, item.todayUsed + 5) }
+        return { ...item, dailyCap: null, timePacingEnabled: false }
+      }),
+    }))
+  }
+
   const onActivity = editMode ? resetTimeout : undefined
   return <aside className="stock-panel" aria-label="남은 경품 현황" ref={panel}
     onClickCapture={onActivity} onPointerDownCapture={onActivity} onKeyDownCapture={onActivity} onScrollCapture={onActivity}
@@ -144,6 +155,10 @@ function Stock({ store, busy, change }: { store: Store; busy: boolean; change: C
               </section>}
             <Button label={item.name + ' ' + stockAction} size="sm"
               onClick={() => setPrizeEnabled(item.id, !item.enabled)}>{stockAction}</Button>
+            <ToggleButton label={item.name + ' ' + untilStockRunsOut} size="sm" isPressed={count === null}
+              onPressedChange={() => toggleUnlimited(item.id)}>
+              {untilStockRunsOut}
+            </ToggleButton>
             {count !== null && <section className="stock-pacing">
               <ToggleButton label={item.name + ' 오전/오후 배분'} size="sm" isPressed={!!item.timePacingEnabled}
                 aria-description={pacing || undefined} onPressedChange={(enabled) => setPrizePacing(item.id, enabled)}>

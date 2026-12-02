@@ -75,7 +75,7 @@ export function presetPrizes(): Prize[] {
     { id: 'keyboard', name: '독거미 키보드', subtitle: '1등 경품', imageUrl: 'images/prizes/keyboard.jpg', weight: 5, dailyCap: 8, color: '#f0d17a', timePacingEnabled: true },
     { id: 'mouse', name: '로지텍 마우스', subtitle: '2등 경품', imageUrl: 'images/prizes/mouse.jpg', weight: 15, dailyCap: 15, color: '#bca9ff', timePacingEnabled: true },
     { id: 'octopus', name: '문어 괄사', subtitle: '3등 경품', imageUrl: 'images/prizes/octopus.jpg', weight: 30, dailyCap: 40, color: '#82d8b8', timePacingEnabled: true },
-    { id: 'school-pen', name: '학교 볼펜', subtitle: '4등 경품', imageUrl: 'images/prizes/pen.jpg', weight: 50, dailyCap: 150, color: '#91b5f6', timePacingEnabled: false },
+    { id: 'school-pen', name: '학교 볼펜', subtitle: '4등 경품', imageUrl: 'images/prizes/pen.jpg', weight: 50, dailyCap: null, color: '#91b5f6', timePacingEnabled: false },
   ].map((prize) => ({ ...prize, imageUrl: import.meta.env.BASE_URL + prize.imageUrl, todayUsed: 0, enabled: true, isLoser: false, minDrawsRequired: 0 }))
 }
 

@@ -580,11 +580,12 @@ button:disabled:not(.flip-card):not(.capsule-dial) { opacity: .53; }
   height: 100%;
 }
 .capsule-dome {
-  position: absolute; width: 88%; left: 6%; height: 58%; top: 1%; overflow: hidden;
+  position: absolute; width: 88%; left: 6%; height: 58%; top: 1%; overflow: hidden; padding: 0; cursor: pointer;
   border: 3px solid color-mix(in srgb, var(--tint) 70%, #fff); border-radius: 49% 49% 22% 22% / 66% 66% 25% 25%;
   background: radial-gradient(circle farthest-side at 50% 90%, color-mix(in srgb, var(--panel-raised) 85%, transparent), color-mix(in srgb, var(--light) 75%, transparent));
   box-shadow: inset 0 0 0 5px #ffffff0f, inset 0 -18px 30px #00000059, 0 10px 22px #00000066;
 }
+.capsule-dome:disabled { cursor: default; }
 .capsule-dome::after { content: ''; position: absolute; left: 14%; top: 10%; width: 20%; height: 62%; rotate: 28deg; background: linear-gradient(90deg, #ffffff38, #ffffff0d); border-radius: 80%; }
 .machine-ball {
   position: absolute; display: grid; place-content: center; width: 29%; aspect-ratio: 1; border-radius: 50%; bottom: 11%;
@@ -620,7 +621,8 @@ button:disabled:not(.flip-card):not(.capsule-dial) { opacity: .53; }
   100% { transform: rotate(360deg); }
 }
 
-.capsule-stage.is-drawing .capsule-dome { animation: shake-dome 660ms var(--mix-start) ease-in-out; }
+.capsule-stage.is-shaking { --mix-start: 0ms; }
+.capsule-stage.is-drawing .capsule-dome, .capsule-stage.is-shaking .capsule-dome { animation: shake-dome 660ms var(--mix-start) ease-in-out; }
 @keyframes shake-dome {
   15%, 50% { transform: translateX(-.12rem) rotate(-1deg); }
   33%, 70% { transform: translateX(.12rem) rotate(1deg); }
@@ -632,7 +634,7 @@ button:disabled:not(.flip-card):not(.capsule-dial) { opacity: .53; }
 .ball-3 { --hop-x: -32%; --hop-y: -49%; --spin: -150deg; --full-turn: -360deg; --offset: 75ms; }
 .ball-4 { --hop-x: 47%; --hop-y: -39%; --spin: 185deg; --offset: 35ms; }
 .ball-5 { --hop-x: 57%; --hop-y: -87%; --spin: -210deg; --full-turn: -360deg; --offset: 85ms; }
-.capsule-stage.is-drawing .machine-ball {
+.capsule-stage.is-drawing .machine-ball, .capsule-stage.is-shaking .machine-ball {
   animation: tumble-ball 570ms calc(var(--mix-start) + var(--offset)) both;
 }
 @keyframes tumble-ball {

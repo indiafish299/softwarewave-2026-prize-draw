@@ -297,11 +297,11 @@ function Cards({ round, disabled, draw, accents, shuffling }: DrawObjectProps & 
   </section>
 }
 
-function Capsule({ round, disabled, draw }: DrawObjectProps) {
-  return <figure className={'capsule-stage' + (round ? ' is-drawing' : '')} aria-label="캡슐 뽑기 기계">
-    <section className="capsule-dome" aria-hidden="true">
-      {cardSlots.map((index) => <i key={index} className={'machine-ball ball-' + index} data-accent={index} />)}
-    </section>
+function Capsule({ round, disabled, draw, shaking, shake }: DrawObjectProps & { shaking: boolean; shake: () => void }) {
+  return <figure className={'capsule-stage' + (round ? ' is-drawing' : '') + (shaking ? ' is-shaking' : '')} aria-label="캡슐 뽑기 기계">
+    <button type="button" className="capsule-dome" aria-label="캡슐통 흔들기" disabled={disabled} onClick={shake}>
+      {cardSlots.map((index) => <i key={index} className={'machine-ball ball-' + index} data-accent={index} aria-hidden="true" />)}
+    </button>
     <section className="capsule-base">
       <button type="button" className="capsule-dial" aria-label="기계 손잡이 돌리기" disabled={disabled} onClick={() => draw(0)}><RotateCw size={29} /></button>
       <i className="capsule-chute" aria-hidden="true" />
@@ -331,14 +331,19 @@ interface StageProps { mode: Mode; displayed: Prize[]; equal: boolean; round: Ro
 export function DrawStage({ mode, displayed, equal, round, sound, attracting, pending, blocked, blockedLabel, draw, finish }: StageProps) {
   const [accents, setAccents] = useState(cardSlots)
   const [shuffling, setShuffling] = useState(false)
+  const [shaking, setShaking] = useState(false)
   const shuffleTimers = useRef<number[]>([])
+  const shakeTimer = useRef<number | undefined>(undefined)
   const stageObject = useRef<HTMLElement>(null)
   const drawing = !!round || pending
-  const shuffleDisabled = drawing || shuffling
+  const shuffleDisabled = drawing || shuffling || shaking
   const disabled = blocked || shuffleDisabled
   const Icon = modeIcons[mode]
 
-  useEffect(() => () => shuffleTimers.current.forEach(clearTimeout), [])
+  useEffect(() => () => {
+    shuffleTimers.current.forEach(clearTimeout)
+    clearTimeout(shakeTimer.current)
+  }, [])
   function shuffleCards() {
     if (shuffleDisabled) return
     const reduced = reducedMotion()
@@ -350,6 +355,14 @@ export function DrawStage({ mode, displayed, equal, round, sound, attracting, pe
       window.setTimeout(() => setAccents(next), reduced ? 75 : 260),
       window.setTimeout(() => setShuffling(false), reduced ? 180 : 710),
     ]
+  }
+  function shakeCapsule() {
+    if (shuffleDisabled) return
+    const reduced = reducedMotion()
+    if (sound) { prepareSound(); sounds.rattle(reduced) }
+    setShaking(true)
+    clearTimeout(shakeTimer.current)
+    shakeTimer.current = window.setTimeout(() => setShaking(false), reduced ? 200 : 660)
   }
 
   useEffect(() => {
@@ -373,17 +386,22 @@ export function DrawStage({ mode, displayed, equal, round, sound, attracting, pe
     {drawing ? '추첨 중…' : blocked ? blockedLabel : modes[mode].action}
   </button>
 
-  return <section className={'draw-stage stage-' + mode + (attracting ? ' is-attracting' : '')} aria-label={modes[mode].name} aria-busy={drawing || shuffling}>
+  return <section className={'draw-stage stage-' + mode + (attracting ? ' is-attracting' : '')} aria-label={modes[mode].name} aria-busy={drawing || shuffling || shaking}>
     <section className="stage-object" ref={stageObject}>
       {mode === 'wheel' && <Wheel prizes={displayed} equal={equal} round={round} finish={finish} />}
       {mode === 'cards' && <Cards disabled={disabled} round={round} draw={draw} accents={accents} shuffling={shuffling} />}
-      {mode === 'capsule' && <Capsule disabled={disabled} round={round} draw={draw} />}
+      {mode === 'capsule' && <Capsule disabled={disabled} round={round} draw={draw} shaking={shaking} shake={shakeCapsule} />}
     </section>
     {mode === 'cards'
       ? <section className="card-actions">
         {drawButton}
         <Button className="shuffle-button" label="카드 섞기" size="lg" icon={<Shuffle size={19} aria-hidden="true" />} isDisabled={shuffleDisabled} onClick={shuffleCards} />
       </section>
-      : drawButton}
+      : mode === 'capsule'
+        ? <section className="card-actions">
+          {drawButton}
+          <Button className="shuffle-button" label="캡슐통 흔들기" size="lg" icon={<RotateCw size={19} aria-hidden="true" />} isDisabled={shuffleDisabled} onClick={shakeCapsule} />
+        </section>
+        : drawButton}
   </section>
 }

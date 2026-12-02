@@ -1,12 +1,13 @@
 /* The production build inserts the revision and exact asset list. */
 const cachePrefix = 'expo-prize-draw:' + self.registration.scope + ':';
-const cacheName = cachePrefix + 'aa52722306e1a462';
+const cacheName = cachePrefix + '884f4b9cb98ba729';
 const files = ["./","./assets/Tooltip-CwfWu4-q.js","./assets/index-0GDSApxt.js","./assets/index-BEX2bCf3.css","./icons/icon-192.png","./icons/icon-512.png","./images/prize-celebration-cutout.png","./images/prize-celebration.png","./images/prizes/keyboard.jpg","./images/prizes/mouse.jpg","./images/prizes/octopus.jpg","./images/prizes/pen.jpg","./index.html","./manifest.webmanifest"];
 
 self.addEventListener('install', (event) => {
   event.waitUntil((async () => {
     const cache = await caches.open(cacheName);
     await cache.addAll(files.map((file) => new Request(new URL(file, self.registration.scope), { cache: 'reload' })));
+    await self.skipWaiting();
   })());
 });
 
@@ -24,7 +25,14 @@ self.addEventListener('fetch', (event) => {
   event.respondWith((async () => {
     const cache = await caches.open(cacheName);
     if (request.mode === 'navigate') {
-      return (await cache.match(new URL('./index.html', self.registration.scope))) || fetch(request);
+      const indexUrl = new URL('./index.html', self.registration.scope);
+      try {
+        const fresh = await fetch(request, { cache: 'no-cache' });
+        if (fresh && fresh.ok) await cache.put(indexUrl, fresh.clone());
+        return fresh;
+      } catch {
+        return (await cache.match(indexUrl)) || Response.error();
+      }
     }
     return (await cache.match(request)) || fetch(request);
   })());

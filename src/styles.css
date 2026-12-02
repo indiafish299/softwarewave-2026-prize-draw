@@ -599,60 +599,102 @@ button:disabled:not(.paper-ticket):not(.flip-card):not(.capsule-dial) { opacity:
 .form-actions { margin-top: 14px; justify-content: flex-end; }
 .panel-heading small { color: var(--muted); font-size: var(--text-base); padding-left: 5px; }
 .muted { color: var(--muted); font-size: var(--text-base); }
-.quick-guide { background: var(--panel-raised); }
-.quick-guide ol { display: flex; flex-wrap: wrap; gap: var(--spacing-2) var(--spacing-6); list-style: none; margin: 0; padding: 0; }
-.quick-guide li { display: flex; gap: var(--spacing-2); font-size: var(--text-lg); font-weight: 700; }
-.quick-guide b { color: var(--tint); }
-.pacing-panel .muted { margin-top: var(--spacing-1); }
-.pacing-slots { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--spacing-2); }
-.pacing-slots li {
+.prize-toolbar {
   display: grid;
-  align-content: center;
-  min-height: var(--spacing-14);
-  padding: var(--spacing-2);
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  grid-template-areas: "current slots actions" "fallback fallback fallback";
+  align-items: center;
+  column-gap: var(--spacing-4);
+  min-width: 0;
+  padding: var(--spacing-3) var(--spacing-4);
+  background: var(--surface);
   border: 1px solid var(--hairline);
   border-radius: var(--radius-lg);
-  color: var(--muted);
-  font-size: var(--text-lg);
-  text-align: center;
-  overflow-wrap: anywhere;
 }
-.pacing-slots li[aria-current] { border-color: var(--tint); color: var(--ink); background: var(--panel-raised); }
-.pacing-current { color: var(--tint); font-weight: 750; }
-.manage-prizes li {
-  display: grid;
-  grid-template-columns: minmax(0, 1.35fr) minmax(11rem, max-content) max-content minmax(10rem, 1fr) max-content;
-  grid-template-areas: "item stock odds pacing edit";
+.prize-toolbar h2 {
+  grid-area: current;
+  font-size: var(--text-xl);
+  letter-spacing: -.02em;
+}
+.pacing-slots {
+  grid-area: slots;
+  display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: var(--spacing-4);
+  gap: var(--spacing-2);
+}
+.pacing-slots li {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--spacing-1) var(--spacing-2);
+  padding: var(--spacing-1) var(--spacing-3);
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-4xl);
+  color: var(--muted);
+  font-size: var(--text-base);
+}
+.pacing-slots li[aria-current="time"] { border-color: var(--accent); color: var(--accent-ink); background: var(--accent); }
+.pacing-slots small { font-size: inherit; font-weight: 750; }
+.prize-toolbar-actions { grid-area: actions; justify-self: end; color: var(--muted); font-size: var(--text-base); }
+.prize-toolbar-actions button { white-space: nowrap; }
+.prize-fallback { grid-area: fallback; margin-top: var(--spacing-2); }
+
+.manage-panel { gap: var(--spacing-3); }
+.manage-prizes > li {
+  --manage-stock-width: calc(14 * var(--spacing-4));
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(var(--manage-stock-width), 1fr) minmax(max-content, .35fr) minmax(0, 1.75fr);
+  grid-template-areas: "item stock odds pacing";
+  align-items: center;
+  gap: var(--spacing-3) var(--spacing-4);
   border-top: 1px solid var(--hairline);
   padding-block: var(--spacing-4);
 }
+.manage-prizes > li:has(.stock-input-wide) { --manage-stock-width: calc(16 * var(--spacing-4)); }
 .manage-item { grid-area: item; display: flex; align-items: center; gap: var(--spacing-3); min-width: 0; }
+.manage-item .prize-thumbnail { flex: none; }
 .manage-placeholder { display: grid; place-items: center; color: var(--muted); }
-.manage-name, .manage-number { min-width: 0; overflow-wrap: anywhere; }
+.manage-name, .manage-stock, .manage-odds, .manage-pacing { min-width: 0; }
 .manage-name b { font-size: var(--text-lg); font-weight: 800; }
 .manage-prizes small { display: block; color: var(--muted); font-size: var(--text-base); }
-.manage-number { grid-area: stock; display: grid; justify-items: start; gap: var(--spacing-1); }
-.manage-number .secondary, .manage-number > output, .is-probability b { white-space: nowrap; }
-.manage-number.is-probability { grid-area: odds; }
-.manage-number b { font-size: clamp(1.2rem, 2.5vw, 1.5rem); font-weight: 800; font-variant-numeric: tabular-nums; }
-.manage-number > output { font-size: var(--text-lg); font-weight: 800; }
-.stock-stepper { min-inline-size: 0; max-inline-size: 100%; }
-.stock-input-wrap { display: inline-flex; align-items: center; min-inline-size: 0; gap: var(--spacing-1); font-size: var(--text-lg); font-weight: 800; white-space: nowrap; }
-.stock-input { field-sizing: content; min-inline-size: 5.5ch; max-inline-size: 100%; min-height: var(--spacing-11); padding: var(--spacing-1); text-align: center; border-radius: var(--radius-element); border: 1px solid var(--field-line); background: var(--surface); color: var(--ink); font: inherit; font-variant-numeric: tabular-nums; appearance: textfield; }
-@supports not (field-sizing: content) {
-  .stock-input { inline-size: 8ch; }
+.manage-prizes .sold-out { color: var(--danger); font-weight: 750; }
+.manage-stock, .manage-odds { display: grid; justify-items: start; gap: var(--spacing-1); }
+.manage-stock { grid-area: stock; }
+.manage-stock .secondary, .manage-edit { white-space: nowrap; }
+.manage-unlimited b { font-weight: 800; }
+.manage-odds { grid-area: odds; }
+.manage-odds b {
+  color: var(--accent);
+  font-size: var(--text-xl);
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
 }
-.has-wide-stock .stock-input { inline-size: 18ch; font-size: var(--text-base); }
-.stock-input::-webkit-inner-spin-button { appearance: none; }
-.stock-input:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
-.is-probability b { color: var(--accent); }
-.manage-prizes .toggle-row { grid-area: pacing; border: 0; padding-block: 0; }
+.stock-stepper { min-inline-size: 0; max-inline-size: 100%; }
+.stock-stepper button { flex: none; inline-size: var(--spacing-11); block-size: var(--spacing-11); }
+.stock-input {
+  field-sizing: content;
+  min-inline-size: 5ch;
+  max-inline-size: 18ch;
+  min-height: var(--spacing-11);
+  padding: var(--spacing-1);
+  text-align: center;
+  border-radius: var(--radius-element);
+  border: 1px solid var(--field-line);
+  background: var(--bg);
+  color: var(--ink);
+  font-size: var(--text-lg);
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+.stock-input-wide { font-size: var(--text-base); }
+.manage-pacing { grid-area: pacing; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: var(--spacing-1) var(--spacing-3); }
+.manage-pacing .toggle-row { border: 0; padding-block: 0; gap: var(--spacing-2); }
+.manage-pacing .toggle-row b { font-size: var(--text-base); }
+.manage-edit { justify-self: end; }
 .toggle-row:has(:disabled) { cursor: default; }
 .toggle-row input:disabled { cursor: default; }
 .toggle-row input:disabled + i { opacity: .55; }
-.manage-edit { grid-area: edit; white-space: nowrap; justify-self: end; }
 .admin-details { border-top: 1px solid var(--hairline); }
 .admin-details summary { min-height: var(--spacing-11); padding-block: var(--spacing-3); color: var(--tint); font-weight: 750; cursor: pointer; }
 .details-content { padding-block: var(--spacing-2); }
@@ -741,24 +783,39 @@ button:disabled:not(.paper-ticket):not(.flip-card):not(.capsule-dial) { opacity:
   .play-column { --stage-size: min(68vw, 29rem); }
   .stock-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: var(--spacing-4); }
 }
-@media (max-width: 68rem) {
-  .manage-prizes li {
-    grid-template-columns: minmax(11rem, max-content) max-content minmax(0, 1fr) max-content;
-    grid-template-areas: "item item item edit" "stock odds pacing pacing";
-    align-items: start;
-    gap: var(--spacing-3) var(--spacing-4);
+@media (max-width: 58rem) {
+  .prize-toolbar {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas: "current actions" "slots slots" "fallback fallback";
+  }
+  .prize-toolbar .pacing-slots { margin-top: var(--spacing-2); }
+  .manage-prizes > li {
+    grid-template-columns: minmax(0, 1fr) minmax(12rem, 1.3fr) minmax(max-content, .5fr) minmax(0, 1.5fr);
+    column-gap: var(--spacing-3);
+  }
+  .manage-pacing { grid-template-columns: minmax(0, 1fr); }
+}
+@media (43rem < width <= 58rem) {
+  .manage-prizes > li:has(.stock-input-wide) {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr) max-content;
+    grid-template-areas: "item stock odds" "pacing pacing pacing";
   }
 }
-@media (max-width: 40rem) {
-  .manage-prizes li {
+@media (max-width: 43rem) {
+  .prize-toolbar {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: "current" "slots" "actions" "fallback";
+  }
+  .prize-toolbar-actions { justify-self: stretch; justify-content: space-between; margin-top: var(--spacing-3); }
+  .manage-prizes > li {
     grid-template-columns: minmax(0, 1fr) max-content;
-    grid-template-areas: "item item" "stock odds" "pacing edit";
-    gap: var(--spacing-3);
+    grid-template-areas: "item odds" "stock stock" "pacing pacing";
   }
-  .manage-prizes .has-wide-stock {
-    grid-template-areas: "item item" "stock stock" "pacing odds" "pacing edit";
-  }
-  .manage-edit { align-self: end; }
+  .manage-odds { text-align: end; justify-items: end; }
+  .manage-pacing { grid-template-columns: minmax(0, 1fr) auto; }
+  .manage-pacing .toggle-row { justify-self: start; }
+}
+@media (max-width: 40rem) {
   .stat-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .stat-grid article:last-child { grid-column: 1 / -1; }
   .filters { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -773,7 +830,6 @@ button:disabled:not(.paper-ticket):not(.flip-card):not(.capsule-dial) { opacity:
   .kiosk-footer { gap: var(--spacing-1) var(--spacing-3); }
   .kiosk-footer p { gap: 4px; }
   .header-actions { gap: var(--spacing-1); }
-  .quick-guide ol { flex-direction: column; }
   .mode-switcher { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .mode-switcher button { justify-content: center; }
   .prize-quantity { grid-template-columns: 1fr; }

@@ -4,7 +4,7 @@ import { VStack } from '@astryxdesign/core/VStack'
 import { useId, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { ArrowLeft, BarChart3, Check, Download, Gift, ImagePlus, KeyRound, LayoutGrid, Minus, Package, Pencil, Plus, RotateCcw, SlidersHorizontal, Trash2, Upload, WandSparkles, X } from 'lucide-react'
 import { attractTimeouts, defaultAttractIdleSeconds, localDate, modes, presetPrizes, themes, todayDrawCount, type Mode, type Prize, type Settings, type Store, type Theme } from '../model'
-import { drawPool, effectiveProbabilities, getPacingSlot, normalizeWeights, pacingAllowance, pacingScheduleLabel, pacingSlots, probabilityLabel, remaining, stockedPrizes, untilStockRunsOut } from '../utils/drawEngine'
+import { drawPool, effectiveProbabilities, getPacingSlot, normalizeWeights, pacingAllowance, probabilityLabel, remaining, stockedPrizes, untilStockRunsOut } from '../utils/drawEngine'
 import { download, exportCsv, newId, parseStore, resizeLogo, resizePrizeImage, rollover } from '../utils/storage'
 import { modeIcons } from './DrawStage'
 import { asset, Modal } from './Dialogs'
@@ -20,6 +20,11 @@ const tabs = [
 
 const pacingHelp = '아침에 1등이 다 나가지 않게 오전·오후·마감으로 나눠요.'
 const unknownStockPacingHelp = '재고 소진 시까지 상품은 시간대 배분 미적용'
+const prizeSlots = [
+  { label: '오전', hours: '~12:00' },
+  { label: '오후', hours: '12:00~15:30' },
+  { label: '마감', hours: '15:30~' },
+]
 
 function Toggle({ label, detail, checked, disabled, accessibleLabel, onChange }: {
   label: string; detail?: string; checked: boolean; disabled?: boolean; accessibleLabel?: string; onChange: (checked: boolean) => void
@@ -43,6 +48,33 @@ function Stepper({ value, onChange, label }: { value: number; onChange: (value: 
       <button type="button" aria-label={label + ' 늘리기'} disabled={value >= Number.MAX_SAFE_INTEGER} onClick={() => onChange(value + 1)}><Plus size={18} /></button>
     </section>
   </section>
+}
+
+function RemainingStockInput({ name, stock, onCommit }: { name: string; stock: number; onCommit: (value: number) => void }) {
+  const [draft, setDraft] = useState<string | null>(null)
+  const value = draft ?? String(stock)
+  return <input type="text" className={value.length > 8 ? 'stock-input stock-input-wide' : 'stock-input'} inputMode="numeric" size={Math.max(4, value.length)}
+    aria-label={name + ' 남은 개수 직접 입력'} value={value} onFocus={(event) => event.currentTarget.select()}
+    onChange={(event) => { if (/^\d{0,16}$/.test(event.target.value)) setDraft(event.target.value) }}
+    onBlur={() => {
+      if (draft && Number(draft) !== stock) onCommit(Number(draft))
+      setDraft(null)
+    }}
+    onKeyDown={(event) => {
+      if (event.nativeEvent.isComposing) return
+      if (event.key === 'Enter') event.currentTarget.blur()
+      if (event.key === 'Escape') setDraft(null)
+    }} />
+}
+
+function prizeSlotBreakdown(prize: Prize) {
+  let previousCap = 0
+  return prizeSlots.map(({ label }, index) => {
+    const cap = pacingAllowance(prize, index + 1)?.cap ?? 0
+    const quantity = cap - previousCap
+    previousCap = cap
+    return label + ' ' + quantity.toLocaleString('ko-KR')
+  }).join(' · ')
 }
 
 function PrizeEditor({ prize, close, save, remove, saveError }: { prize: Prize; close: () => void; save: (prize: Prize) => Promise<boolean>; remove?: () => void; saveError: string }) {
@@ -108,7 +140,7 @@ function PrizeEditor({ prize, close, save, remove, saveError }: { prize: Prize; 
           </label>
         </section>
         <Toggle label="개수를 모를 때 (재고 소진 시까지)" checked={draft.dailyCap === null}
-          detail="정확한 개수를 모를 때 켜세요. 다 떨어지면 목록에서 '품절 처리'를 누르면 멈춰요."
+          detail="정확한 개수를 모를 때 켜세요. 다 떨어지면 목록에서 '품절'을 누르면 멈춰요."
           onChange={(unknown) => setDraft((current) => ({
             ...current,
             dailyCap: unknown ? null : Math.min(Number.MAX_SAFE_INTEGER, Math.max(10, current.todayUsed + 5)),
@@ -285,8 +317,11 @@ export function Admin({ store, change, close, error }: { store: Store; change: C
   const { available, usingFallback } = drawPool(stocked, count, slot)
   const probabilities = effectiveProbabilities(available)
   const percentage = new Map(probabilities.map(({ prize, effectivePct }) => [prize.id, effectivePct]))
-  const openStock = available.map((prize) =>
-    (usingFallback ? undefined : pacingAllowance(prize, slot)?.remaining) ?? remaining(prize))
+  const openPacedStock = available.reduce((total, prize) => {
+    const allowance = pacingAllowance(prize, slot)
+    return total + (allowance ? (usingFallback ? remaining(prize) ?? 0 : allowance.remaining) : 0)
+  }, 0)
+  const currentSlot = prizeSlots[slot - 1]
   const hasWeight = prizes.some((prize) => prize.enabled && prize.weight > 0)
   const update = (patch: Partial<Settings>) => change((current) => ({ ...current, settings: { ...current.settings, ...patch } }))
   const updatePrizes = (apply: (items: Prize[]) => Prize[]) => change((current) => ({ ...current, prizes: apply(current.prizes) }))
@@ -315,76 +350,70 @@ export function Admin({ store, change, close, error }: { store: Store; change: C
   }
   const panels: ReactNode[] = [
     <>
-      <section className="admin-panel quick-guide" aria-label="경품 설정 순서">
-        <ol>
-          <li><b aria-hidden="true">①</b> 물품과 오늘 수량 입력</li>
-          <li><b aria-hidden="true">②</b> 당첨 비율 맞추기</li>
-          <li><b aria-hidden="true">③</b> ‘추첨 화면으로’ 누르기</li>
-        </ol>
-      </section>
-      <section className="admin-panel pacing-panel" aria-labelledby="pacing-heading">
-        <section>
-          <h3 id="pacing-heading">시간대별 나눠 뽑기</h3>
-          <p className="muted">{pacingHelp}</p>
-        </section>
+      <header className="prize-toolbar">
+        <h2>현재 시간대: {currentSlot.label} ({currentSlot.hours})</h2>
         <ul className="pacing-slots" aria-label="오늘 추첨 시간대">
-          {pacingSlots.map(({ name }, index) => {
+          {prizeSlots.map(({ label }, index) => {
             const active = slot === index + 1
-            return <li key={name} aria-current={active ? 'time' : undefined}>
-              <b>{name}</b>
+            return <li key={label} aria-current={active ? 'time' : undefined}>
+              <b>{label}</b>{active && <small>지금 {openPacedStock.toLocaleString('ko-KR')}개 가능</small>}
             </li>
           })}
         </ul>
-        <p className="pacing-current">지금 <StockValue counts={openStock} /> 가능</p>
-        {usingFallback && <p className="muted">지금 차례인 경품이 없어 남은 경품 전체에서 추첨해요.</p>}
-      </section>
-      <section className="admin-panel">
-        <header className="panel-heading"><h3>경품 목록</h3>
-          <button type="button" className="primary" onClick={() => setEditing({ existing: false, prize: { id: newId(), name: '', weight: 10, dailyCap: 0, todayUsed: 0, isLoser: false, color: '#bca9ff', enabled: true, timePacingEnabled: false, minDrawsRequired: 0 } })}>
-            <Plus size={18} /> 경품 추가
-          </button>
-        </header>
+        <HStack as="section" className="prize-toolbar-actions" gap={3} vAlign="center">
+          <p>오늘 추첨 {count.toLocaleString('ko-KR')}회</p>
+          <Button label="경품 추가" size="lg" className="primary" icon={<Plus size={18} />}
+            onClick={() => setEditing({ existing: false, prize: { id: newId(), name: '', weight: 10, dailyCap: 0, todayUsed: 0, isLoser: false, color: '#bca9ff', enabled: true, timePacingEnabled: false, minDrawsRequired: 0 } })}>경품 추가</Button>
+        </HStack>
+        {usingFallback && <p className="prize-fallback muted">남은 경품 전체에서 추첨 중</p>}
+      </header>
+      <section className="admin-panel manage-panel" aria-labelledby="manage-prizes-title">
+        <h3 id="manage-prizes-title">경품 목록</h3>
         <ul className="manage-prizes">{prizes.map((prize) => {
           const stock = remaining(prize)
-          const stockAction = prize.enabled ? '품절 처리' : '다시 열기'
-          const edit = () => setEditing({ prize, existing: true })
-          return <li key={prize.id} className={stock !== null && stock >= 10_000_000 ? 'has-wide-stock' : undefined}>
+          const stockAction = prize.enabled ? '품절' : '다시 열기'
+          const paced = stock !== null && !!prize.timePacingEnabled
+          const subtitle = prize.subtitle || prize.description
+          return <li key={prize.id}>
             <section className="manage-item">
               {prize.imageUrl ? <img className="prize-thumbnail" src={prize.imageUrl} alt="" />
                 : <i className="prize-thumbnail manage-placeholder" aria-hidden="true"><Package size={22} /></i>}
               <section className="manage-name"><b>{prize.name}</b>
-                <small>{[prize.subtitle || prize.description, !prize.enabled ? '품절' : '', prize.isLoser ? '꽝/참가상' : ''].filter(Boolean).join(' · ')}</small>
+                {subtitle && <small>{subtitle}</small>}
+                {prize.isLoser && <small>꽝/참가상</small>}
+                {!prize.enabled && <small className="sold-out">품절</small>}
               </section>
             </section>
-            <section className="manage-number">
-              <small>남은 개수</small>
-              {stock === null ? <output aria-label={prize.name + ' 남은 개수'}>{untilStockRunsOut}</output>
-                : <HStack as="section" className="stock-stepper" gap={1} vAlign="center">
-                  <button type="button" className="icon-button" aria-label={prize.name + ' 남은 개수 1개 줄이기'}
-                    disabled={stock === 0} onClick={() => adjustStock(prize.id, -1)}><Minus size={18} /></button>
-                  <label className="stock-input-wrap">
-                    <input type="number" className="stock-input" min={0} inputMode="numeric" aria-label={prize.name + ' 남은 개수 직접 입력'}
-                      value={stock} onChange={(event) => setStock(prize.id, Number(event.target.value || 0))} />
-                    <small>개</small>
-                  </label>
-                  <button type="button" className="icon-button" aria-label={prize.name + ' 남은 개수 1개 늘리기'}
-                    disabled={prize.dailyCap === Number.MAX_SAFE_INTEGER || prize.todayUsed === Number.MAX_SAFE_INTEGER}
-                    onClick={() => adjustStock(prize.id, 1)}><Plus size={18} /></button>
-                </HStack>}
-              {stock === null && <small>오늘 {prize.todayUsed.toLocaleString('ko-KR')}개 나감</small>}
-              <Button label={prize.name + ' ' + stockAction} size="lg" className="secondary"
-                clickAction={async () => {
-                  await updatePrizes((items) => items.map((item) => item.id === prize.id
-                    ? { ...item, enabled: !prize.enabled } : item))
-                }}>{stockAction}</Button>
+            <section className="manage-stock">
+              <small>남은 개수 (바로 조절)</small>
+              <HStack as="section" gap={2} vAlign="center" wrap="wrap">
+                {stock === null ? <section className="manage-unlimited"><b>{untilStockRunsOut}</b>
+                  <small>오늘 {prize.todayUsed.toLocaleString('ko-KR')}개 나감</small></section>
+                  : <HStack as="section" className="stock-stepper" gap={1} vAlign="center">
+                    <button type="button" className="icon-button" aria-label={prize.name + ' 남은 개수 1개 줄이기'}
+                      disabled={stock === 0} onClick={() => adjustStock(prize.id, -1)}><Minus size={18} /></button>
+                    <RemainingStockInput name={prize.name} stock={stock} onCommit={(value) => setStock(prize.id, value)} />
+                    <button type="button" className="icon-button" aria-label={prize.name + ' 남은 개수 1개 늘리기'}
+                      disabled={prize.dailyCap === Number.MAX_SAFE_INTEGER || prize.todayUsed === Number.MAX_SAFE_INTEGER}
+                      onClick={() => adjustStock(prize.id, 1)}><Plus size={18} /></button>
+                  </HStack>}
+                <Button label={prize.name + ' ' + stockAction} size="lg" className="secondary"
+                  clickAction={async () => {
+                    await updatePrizes((items) => items.map((item) => item.id === prize.id
+                      ? { ...item, enabled: !prize.enabled } : item))
+                  }}>{stockAction}</Button>
+              </HStack>
             </section>
-            <section className="manage-number is-probability"><small>실제 당첨 확률</small><b>{probabilityLabel(percentage.get(prize.id) ?? 0)}</b></section>
-            <Toggle label="시간대 나눠 뽑기" accessibleLabel={prize.name + ' 시간대 나눠 뽑기'}
-              checked={stock !== null && !!prize.timePacingEnabled} disabled={stock === null}
-              detail={stock === null ? unknownStockPacingHelp : (pacingScheduleLabel(prize, count, slot) || undefined)}
-              onChange={(enabled) => void updatePrizes((items) => items.map((item) => item.id === prize.id && item.dailyCap !== null
-                ? { ...item, timePacingEnabled: enabled } : item))} />
-            <button type="button" className="secondary manage-edit" aria-label={prize.name + ' 수정'} onClick={edit}><Pencil size={16} /> 수정</button>
+            <section className="manage-odds"><small>실제 확률</small><b>{probabilityLabel(percentage.get(prize.id) ?? 0)}</b></section>
+            <section className="manage-pacing">
+              <Toggle label="시간대 나눠 뽑기" accessibleLabel={prize.name + ' 시간대 나눠 뽑기'}
+                checked={paced} disabled={stock === null}
+                detail={stock === null ? '수량을 정한 경품만 가능' : paced ? prizeSlotBreakdown(prize) : undefined}
+                onChange={(enabled) => void updatePrizes((items) => items.map((item) => item.id === prize.id && item.dailyCap !== null
+                  ? { ...item, timePacingEnabled: enabled } : item))} />
+              <Button label={prize.name + ' 수정'} size="lg" className="secondary manage-edit" icon={<Pencil size={16} />}
+                onClick={() => setEditing({ prize, existing: true })}>수정</Button>
+            </section>
           </li>
         })}</ul>
         {!prizes.length && <p className="empty-admin"><Package size={18} /> 경품을 추가하거나 목록 관리에서 기본 경품을 불러와 주세요.</p>}
@@ -436,7 +465,7 @@ export function Admin({ store, change, close, error }: { store: Store; change: C
       <button type="button" className="primary" onClick={close}><ArrowLeft size={18} /> 추첨 화면으로</button></header>
     <nav className="admin-nav" aria-label="관리자 메뉴">{tabs.map(({ short, name, icon: Icon }, index) => <button type="button" aria-label={name} key={name}
       aria-current={tab === index ? 'page' : undefined} onClick={() => setTab(index)}><Icon size={18} /> {short}</button>)}</nav>
-    <VStack as="section" gap={4} className="admin-content"><h2>{tabs[tab].name}</h2>{error && <p role="alert" className="form-error">{error}</p>}{panels[tab]}</VStack>
+    <VStack as="section" gap={4} className="admin-content">{tab !== 0 && <h2>{tabs[tab].name}</h2>}{error && <p role="alert" className="form-error">{error}</p>}{panels[tab]}</VStack>
     {editing && !confirmation && <PrizeEditor prize={editing.prize} close={() => setEditing(null)} saveError={error}
       save={(prize) => updatePrizes((items) => {
         if (!editing.existing) return [...items, prize]

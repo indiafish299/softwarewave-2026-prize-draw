@@ -1,7 +1,7 @@
 /* The production build inserts the revision and exact asset list. */
 const cachePrefix = 'expo-prize-draw:' + self.registration.scope + ':';
-const cacheName = cachePrefix + 'b8f5d32574bd9fb5';
-const files = ["./","./assets/Tooltip-ObhO5hnx.js","./assets/index-D1H_V5hS.css","./assets/index-DclL02tY.js","./icons/icon-192.png","./icons/icon-512.png","./images/characters/meister-game.png","./images/characters/meister-school.png","./images/characters/meister-sw.png","./images/prize-celebration-cutout.png","./images/prize-celebration.png","./images/prizes/keyboard.jpg","./images/prizes/mouse.jpg","./images/prizes/octopus.jpg","./images/prizes/pen.jpg","./index.html","./manifest.webmanifest"];
+const cacheName = cachePrefix + '80bd16053a941f15';
+const files = ["./","./assets/Tooltip-DXhCvqVg.js","./assets/index-B8BlQeKe.js","./assets/index-D1H_V5hS.css","./icons/icon-192.png","./icons/icon-512.png","./images/characters/meister-game.png","./images/characters/meister-school.png","./images/characters/meister-sw.png","./images/prize-celebration-cutout.png","./images/prize-celebration.png","./images/prizes/keyboard.jpg","./images/prizes/mouse.jpg","./images/prizes/octopus.jpg","./images/prizes/pen.jpg","./index.html","./manifest.webmanifest"];
 
 self.addEventListener('install', (event) => {
   event.waitUntil((async () => {

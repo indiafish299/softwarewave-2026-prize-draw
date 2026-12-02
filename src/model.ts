@@ -85,7 +85,7 @@ export function defaultStore(): Store {
     date: localDate(),
     settings: {
       title: '2026 소프트웨어웨이브', subtitle: '현장 경품 추첨', logo: '', theme: 'indigo', pin: '0000',
-      mode: 'wheel', allowModeSwitch: false, equalSlices: false, showStock: true, participantInput: false, sound: true,
+      mode: 'wheel', allowModeSwitch: true, equalSlices: false, showStock: true, participantInput: false, sound: true,
       attractEnabled: true, attractIdleSeconds: defaultAttractIdleSeconds,
     },
     prizes: presetPrizes(),

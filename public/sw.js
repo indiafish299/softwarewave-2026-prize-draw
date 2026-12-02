@@ -7,6 +7,7 @@ self.addEventListener('install', (event) => {
   event.waitUntil((async () => {
     const cache = await caches.open(cacheName);
     await cache.addAll(files.map((file) => new Request(new URL(file, self.registration.scope), { cache: 'reload' })));
+    await self.skipWaiting();
   })());
 });
 
@@ -24,7 +25,14 @@ self.addEventListener('fetch', (event) => {
   event.respondWith((async () => {
     const cache = await caches.open(cacheName);
     if (request.mode === 'navigate') {
-      return (await cache.match(new URL('./index.html', self.registration.scope))) || fetch(request);
+      const indexUrl = new URL('./index.html', self.registration.scope);
+      try {
+        const fresh = await fetch(request, { cache: 'no-cache' });
+        if (fresh && fresh.ok) await cache.put(indexUrl, fresh.clone());
+        return fresh;
+      } catch {
+        return (await cache.match(indexUrl)) || Response.error();
+      }
     }
     return (await cache.match(request)) || fetch(request);
   })());

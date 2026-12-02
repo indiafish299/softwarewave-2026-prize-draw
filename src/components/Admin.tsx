@@ -4,7 +4,7 @@ import { VStack } from '@astryxdesign/core/VStack'
 import { useId, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { ArrowLeft, BarChart3, Check, Download, Gift, ImagePlus, KeyRound, LayoutGrid, Minus, Package, Pencil, Plus, RotateCcw, SlidersHorizontal, Trash2, Upload, WandSparkles, X } from 'lucide-react'
 import { attractTimeouts, defaultAttractIdleSeconds, localDate, modes, presetPrizes, themes, todayDrawCount, type Mode, type Prize, type Settings, type Store, type Theme } from '../model'
-import { drawPool, effectiveProbabilities, getPacingSlot, normalizeWeights, pacingAllowance, pacingSlots, probabilityLabel, remaining, stockedPrizes } from '../utils/drawEngine'
+import { drawPool, effectiveProbabilities, getPacingSlot, normalizeWeights, pacingAllowance, pacingSlots, probabilityLabel, remaining, stockedPrizes, stockLabel, untilStockRunsOut } from '../utils/drawEngine'
 import { download, exportCsv, newId, parseStore, resizeLogo, resizePrizeImage, rollover } from '../utils/storage'
 import { modeIcons } from './DrawStage'
 import { asset, Modal } from './Dialogs'
@@ -18,6 +18,7 @@ const tabs = [
 ]
 
 const pacingHelp = '아침에 1등이 다 나가지 않게 오전·오후·마감으로 나눠요.'
+const unknownStockPacingHelp = '소진까지 상품은 시간대 배분 미적용'
 
 function Toggle({ label, detail, checked, disabled, accessibleLabel, onChange }: {
   label: string; detail?: string; checked: boolean; disabled?: boolean; accessibleLabel?: string; onChange: (checked: boolean) => void
@@ -97,7 +98,7 @@ function PrizeEditor({ prize, close, save, remove, saveError }: { prize: Prize; 
         </section>
         <section className="form-grid prize-quantity">
           {draft.dailyCap === null
-            ? <section className="field"><b>오늘 총 수량</b><p className="unlimited-quantity">무제한</p></section>
+            ? <section className="field"><b>오늘 총 수량</b><p className="unlimited-quantity">{untilStockRunsOut}</p></section>
             : <Stepper label="오늘 총 수량" value={draft.dailyCap} onChange={(value) => set('dailyCap', value)} />}
           <label className="field">당첨 비율
             <input type="number" min="0" step="any" inputMode="decimal" value={weight} required aria-label="당첨 비율"
@@ -105,11 +106,16 @@ function PrizeEditor({ prize, close, save, remove, saveError }: { prize: Prize; 
             <small id="prize-weight-help">숫자가 클수록 잘 나와요</small>
           </label>
         </section>
-        <Toggle label="수량 제한 없이 뽑기" checked={draft.dailyCap === null}
-          onChange={(unlimited) => set('dailyCap', unlimited ? null : draft.todayUsed)} />
+        <Toggle label="개수를 모를 때 (소진까지 뽑기)" checked={draft.dailyCap === null}
+          detail="정확한 개수를 모를 때 켜세요. 다 떨어지면 목록에서 '품절 처리'를 누르면 멈춰요."
+          onChange={(unknown) => setDraft((current) => ({
+            ...current,
+            dailyCap: unknown ? null : Math.min(Number.MAX_SAFE_INTEGER, Math.max(10, current.todayUsed + 5)),
+            timePacingEnabled: false,
+          }))} />
         <Toggle label="시간대별 나눠 뽑기" checked={draft.dailyCap !== null && !!draft.timePacingEnabled}
           disabled={draft.dailyCap === null}
-          detail={draft.dailyCap === null ? '오늘 총 수량을 정하면 켤 수 있어요.' : pacingHelp}
+          detail={draft.dailyCap === null ? unknownStockPacingHelp : pacingHelp}
           onChange={(value) => set('timePacingEnabled', value)} />
       </fieldset>
       <details className="admin-details">
@@ -207,7 +213,7 @@ function Records({ store, restore }: { store: Store; restore: (store: Store) => 
   }, [store.history, query, date, outcome])
   const wins = store.history.filter((log) => log.date === store.date && !log.isLoser).length
   const inventory = store.prizes.filter((prize) => prize.enabled && !prize.isLoser && prize.weight > 0)
-  const stock = inventory.some((prize) => remaining(prize) === null) ? '무제한' : inventory.reduce((sum, prize) => sum + (remaining(prize) ?? 0), 0).toLocaleString('ko-KR') + '개'
+  const stock = stockLabel(inventory.map(remaining))
   const pages = Math.max(1, Math.ceil(rows.length / 25))
   const currentPage = Math.min(page, pages)
 
@@ -279,8 +285,8 @@ export function Admin({ store, change, close, error }: { store: Store; change: C
   const { available, usingFallback } = drawPool(stocked, count, slot)
   const probabilities = effectiveProbabilities(available)
   const percentage = new Map(probabilities.map(({ prize, effectivePct }) => [prize.id, effectivePct]))
-  const openPacedCount = available.reduce((sum, prize) =>
-    sum + (pacingAllowance(prize, usingFallback ? pacingSlots.length : slot)?.remaining ?? 0), 0)
+  const openStock = stockLabel(available.map((prize) =>
+    (usingFallback ? undefined : pacingAllowance(prize, slot)?.remaining) ?? remaining(prize)))
   const hasWeight = prizes.some((prize) => prize.enabled && prize.weight > 0)
   const update = (patch: Partial<Settings>) => change((current) => ({ ...current, settings: { ...current.settings, ...patch } }))
   const updatePrizes = (apply: (items: Prize[]) => Prize[]) => change((current) => ({ ...current, prizes: apply(current.prizes) }))
@@ -317,7 +323,7 @@ export function Admin({ store, change, close, error }: { store: Store; change: C
             const active = slot === index + 1
             return <li key={name} aria-current={active ? 'time' : undefined}>
               <b>{name}</b>
-              {active && <small>지금 {openPacedCount.toLocaleString('ko-KR')}개 가능</small>}
+              {active && <small className="break-keep">지금 {openStock} 가능</small>}
             </li>
           })}
         </ul>
@@ -331,13 +337,14 @@ export function Admin({ store, change, close, error }: { store: Store; change: C
         </header>
         <ul className="manage-prizes">{prizes.map((prize) => {
           const stock = remaining(prize)
+          const stockAction = prize.enabled ? '품절 처리' : '다시 열기'
           const edit = () => setEditing({ prize, existing: true })
           return <li key={prize.id}>
             <section className="manage-item">
               {prize.imageUrl ? <img className="prize-thumbnail" src={prize.imageUrl} alt="" />
                 : <i className="prize-thumbnail manage-placeholder" aria-hidden="true"><Package size={22} /></i>}
               <section className="manage-name"><b>{prize.name}</b>
-                <small>{[prize.subtitle || prize.description, !prize.enabled ? '추첨에서 제외' : '', prize.isLoser ? '꽝/참가상' : ''].filter(Boolean).join(' · ')}</small>
+                <small>{[prize.subtitle || prize.description, !prize.enabled ? (stock === null ? '품절' : '추첨에서 제외') : '', prize.isLoser ? '꽝/참가상' : ''].filter(Boolean).join(' · ')}</small>
               </section>
             </section>
             <section className="manage-number">
@@ -345,15 +352,24 @@ export function Admin({ store, change, close, error }: { store: Store; change: C
               <HStack as="section" className="stock-stepper" gap={2} vAlign="center">
                 {stock !== null && <button type="button" className="icon-button" aria-label={prize.name + ' 남은 개수 1개 줄이기'}
                   disabled={stock === 0} onClick={() => adjustStock(prize.id, -1)}><Minus size={18} /></button>}
-                <output aria-label={prize.name + ' 남은 개수'}>{stock === null ? '무제한' : stock.toLocaleString('ko-KR') + '개'}</output>
+                <output aria-label={prize.name + ' 남은 개수'}>{stock === null ? untilStockRunsOut : stock.toLocaleString('ko-KR') + '개'}</output>
                 {stock !== null && <button type="button" className="icon-button" aria-label={prize.name + ' 남은 개수 1개 늘리기'}
                   disabled={prize.dailyCap === Number.MAX_SAFE_INTEGER || prize.todayUsed === Number.MAX_SAFE_INTEGER}
                   onClick={() => adjustStock(prize.id, 1)}><Plus size={18} /></button>}
               </HStack>
+              {stock === null && <>
+                <small>오늘 {prize.todayUsed.toLocaleString('ko-KR')}개 나감</small>
+                <Button label={prize.name + ' ' + stockAction} size="lg" className="secondary"
+                  clickAction={async () => {
+                    await updatePrizes((items) => items.map((item) => item.id === prize.id && item.dailyCap === null
+                      ? { ...item, enabled: !prize.enabled } : item))
+                  }}>{stockAction}</Button>
+              </>}
             </section>
             <section className="manage-number is-probability"><small>실제 당첨 확률</small><b>{probabilityLabel(percentage.get(prize.id) ?? 0)}</b></section>
             <Toggle label="시간대 나눠 뽑기" accessibleLabel={prize.name + ' 시간대 나눠 뽑기'}
               checked={stock !== null && !!prize.timePacingEnabled} disabled={stock === null}
+              detail={stock === null ? unknownStockPacingHelp : undefined}
               onChange={(enabled) => void updatePrizes((items) => items.map((item) => item.id === prize.id && item.dailyCap !== null
                 ? { ...item, timePacingEnabled: enabled } : item))} />
             <button type="button" className="secondary manage-edit" aria-label={prize.name + ' 수정'} onClick={edit}><Pencil size={16} /> 수정</button>
@@ -410,15 +426,22 @@ export function Admin({ store, change, close, error }: { store: Store; change: C
       aria-current={tab === index ? 'page' : undefined} onClick={() => setTab(index)}><Icon size={18} /> {short}</button>)}</nav>
     <VStack as="section" gap={4} className="admin-content"><h2>{tabs[tab].name}</h2>{error && <p role="alert" className="form-error">{error}</p>}{panels[tab]}</VStack>
     {editing && !confirmation && <PrizeEditor prize={editing.prize} close={() => setEditing(null)} saveError={error}
-      save={(prize) => updatePrizes((items) => editing.existing ? items.map((item) => item.id === prize.id
-        ? {
-          ...prize,
-          dailyCap: prize.dailyCap === editing.prize.dailyCap ? item.dailyCap : prize.dailyCap,
-          todayUsed: prize.todayUsed === editing.prize.todayUsed ? item.todayUsed : prize.todayUsed,
-          timePacingEnabled: prize.timePacingEnabled === editing.prize.timePacingEnabled ? item.timePacingEnabled : prize.timePacingEnabled,
-          imageUrl: prize.imageUrl === editing.prize.imageUrl ? item.imageUrl : prize.imageUrl,
-        }
-        : item) : [...items, prize])}
+      save={(prize) => updatePrizes((items) => {
+        if (!editing.existing) return [...items, prize]
+        return items.map((item) => {
+          if (item.id !== prize.id) return item
+          const dailyCap = prize.dailyCap === editing.prize.dailyCap ? item.dailyCap : prize.dailyCap
+          const timePacingEnabled = prize.timePacingEnabled === editing.prize.timePacingEnabled ? item.timePacingEnabled : prize.timePacingEnabled
+          return {
+            ...prize,
+            dailyCap,
+            enabled: prize.enabled === editing.prize.enabled ? item.enabled : prize.enabled,
+            todayUsed: prize.todayUsed === editing.prize.todayUsed ? item.todayUsed : prize.todayUsed,
+            timePacingEnabled: dailyCap !== null && timePacingEnabled,
+            imageUrl: prize.imageUrl === editing.prize.imageUrl ? item.imageUrl : prize.imageUrl,
+          }
+        })
+      })}
       remove={editing.existing ? () => confirm('경품 삭제', '이 경품을 앞으로 추첨하지 않아요. 기존 추첨 기록은 보관돼요.',
         () => updatePrizes((items) => items.filter((item) => item.id !== editing.prize.id)), () => setEditing(null)) : undefined} />}
     {confirmation && <Modal title={confirmation.title} close={() => { if (!confirming) setConfirmation(null) }}>

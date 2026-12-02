@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState, type CSSProperties, type Mous
 import { ChevronRight, CircleCheck, Gift, LockKeyhole, PackageOpen, Volume2, VolumeX, X } from 'lucide-react'
 import { defaultAttractIdleSeconds, defaultStore, localDate, modes, type Mode, type Participant, type Store } from './model'
 import { allocateDraw, readStore, rollover, storageKey, transact } from './utils/storage'
-import { nextPacingBoundary, remaining, stockedPrizes } from './utils/drawEngine'
+import { nextPacingBoundary, remaining, stockedPrizes, stockLabel, untilStockRunsOut } from './utils/drawEngine'
 import { prepareSound } from './utils/sound'
 import { Admin, type ChangeStore } from './components/Admin'
 import { AttractOverlay, DrawStage, modeIcons, type Round } from './components/DrawStage'
@@ -48,8 +48,6 @@ function HiddenEntry({ open, disabled }: { open: () => void; disabled: boolean }
 
 function Stock({ store }: { store: Store }) {
   const stock = store.prizes.filter((item) => item.enabled && !item.isLoser && item.weight > 0)
-  const finite = stock.every((prize) => remaining(prize) !== null)
-  const total = stock.reduce((sum, prize) => sum + (remaining(prize) ?? 0), 0)
   return <aside className="stock-panel" aria-label="남은 경품 현황">
     <header className="stock-header"><i className="stock-emblem"><Gift size={22} /></i>
       <section><h2>남은 경품</h2><p>오늘 받을 수 있는 경품이에요.</p></section>
@@ -61,12 +59,12 @@ function Stock({ store }: { store: Store }) {
           {item.imageUrl ? <img className="prize-thumbnail" src={item.imageUrl} alt="" />
             : <i className="prize-dot" style={{ '--prize-color': item.color } as CSSProperties} />}
           <section><b>{item.name}</b>{(item.subtitle || item.description) && <small>{item.subtitle || item.description}</small>}</section>
-          <strong>{count === null ? '무제한' : count === 0 ? '소진' : <>{count}<small>개</small></>}</strong>
+          <strong>{count === null ? untilStockRunsOut : count === 0 ? '소진' : <>{count}<small>개</small></>}</strong>
         </li>
       })}
       {!stock.length && <li className="stock-empty">표시할 경품이 없어요.</li>}
     </ul>
-    <p className="stock-total"><small><PackageOpen size={16} /> 남은 수량</small><b>{finite ? total.toLocaleString('ko-KR') + '개' : '무제한'}</b></p>
+    <p className="stock-total"><small><PackageOpen size={16} /> 남은 수량</small><b>{stockLabel(stock.map(remaining))}</b></p>
   </aside>
 }
 

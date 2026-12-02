@@ -4,6 +4,15 @@ export function remaining(prize: Prize): number | null {
   return prize.dailyCap === null ? null : Math.max(0, prize.dailyCap - prize.todayUsed)
 }
 
+export const untilStockRunsOut = '소진까지'
+
+export function stockLabel(counts: readonly (number | null)[]) {
+  const fixed = counts.filter((count) => count !== null)
+  const total = fixed.reduce((sum, count) => sum + count, 0).toLocaleString('ko-KR') + '개'
+  if (fixed.length === counts.length) return total
+  return fixed.length ? total + ' + ' + untilStockRunsOut : untilStockRunsOut
+}
+
 export function stockedPrizes(prizes: Prize[]) {
   return prizes.filter((prize) => prize.enabled && (remaining(prize) ?? 1) > 0 && Number.isFinite(prize.weight) && prize.weight > 0)
 }

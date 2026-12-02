@@ -68,8 +68,9 @@ export function parseStore(input: unknown): Store {
     const cap = prize.dailyCap === null ? null : number(prize.dailyCap, true)
     if (!/^#[a-f\d]{6}$/i.test(color)) throw invalid()
     const id = string(prize.id, 100, true)
+    const rawName = string(prize.name, 70, true)
     return {
-      id, name: string(prize.name, 70, true),
+      id, name: id === 'octopus' && rawName === '문어괄서' ? '문어 괄사' : rawName,
       subtitle: prize.subtitle === undefined ? undefined : string(prize.subtitle, 100),
       description: prize.description === undefined ? undefined : string(prize.description, 100),
       imageUrl: parsePrizeImage(prize.imageUrl, defaultImages.get(id)),
